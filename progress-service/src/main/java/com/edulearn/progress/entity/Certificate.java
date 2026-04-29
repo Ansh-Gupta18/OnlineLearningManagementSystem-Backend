@@ -7,6 +7,8 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDate;
+import com.fasterxml.jackson.annotation.JsonFormat;
+
 
 /**
  * Certificate entity for course completion certificates
@@ -22,16 +24,19 @@ public class Certificate {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Integer certificateId;
+    @Column(name = "certificate_id")
+    private Long certificateId;
 
-    @Column(nullable = false)
-    private Integer studentId;
+    @Column(name = "student_id", nullable = false)
+    private Long studentId;
 
-    @Column(nullable = false)
-    private Integer courseId;
+    @Column(name = "course_id", nullable = false)
+    private Long courseId;
 
     @Column(name = "issued_at", nullable = false)
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
     private LocalDate issuedAt;
+
 
     @Column(name = "certificate_url")
     private String certificateUrl;
@@ -45,6 +50,9 @@ public class Certificate {
     @Column(name = "course_name")
     private String courseName;
 
+    @Column(name = "student_name")
+    private String studentName;
+
     @PrePersist
     protected void onCreate() {
         if (issuedAt == null) {
@@ -54,3 +62,4 @@ public class Certificate {
 
 
 }
+

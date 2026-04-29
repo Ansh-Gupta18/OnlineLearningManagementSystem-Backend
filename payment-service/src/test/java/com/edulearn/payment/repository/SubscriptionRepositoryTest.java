@@ -44,7 +44,7 @@ class SubscriptionRepositoryTest {
         }
 
         testSubscription = Subscription.builder()
-                .studentId(1)
+                .studentId(1L)
                 .plan("MONTHLY")
                 .startDate(LocalDate.now())
                 .endDate(LocalDate.now().plusDays(30))
@@ -86,7 +86,7 @@ class SubscriptionRepositoryTest {
         subscriptionRepository.save(testSubscription);
 
         // Act
-        Optional<Subscription> foundSubscription = subscriptionRepository.findByStudentIdAndStatus(1, "ACTIVE");
+        Optional<Subscription> foundSubscription = subscriptionRepository.findByStudentIdAndStatus(1L, "ACTIVE");
 
         // Assert
         assertTrue(foundSubscription.isPresent());
@@ -100,7 +100,7 @@ class SubscriptionRepositoryTest {
         subscriptionRepository.save(testSubscription);
 
         // Act
-        Optional<Subscription> foundSubscription = subscriptionRepository.findByStudentIdAndStatus(1, "CANCELLED");
+        Optional<Subscription> foundSubscription = subscriptionRepository.findByStudentIdAndStatus(1L, "CANCELLED");
 
         // Assert
         assertTrue(foundSubscription.isEmpty());
@@ -145,3 +145,4 @@ class SubscriptionRepositoryTest {
     }
 
 }
+

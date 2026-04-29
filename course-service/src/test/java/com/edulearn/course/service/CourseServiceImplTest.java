@@ -1,273 +1,590 @@
 package com.edulearn.course.service;
 
-import com.edulearn.course.entity.Course;
-import com.edulearn.course.repository.CourseRepository;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
 
-import java.time.LocalDate;
-import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.Mockito.*;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 
-@SpringBootTest
-public class CourseServiceImplTest {
+import com.edulearn.course.entity.Course;
+import com.edulearn.course.repository.CourseRepository;
 
-    @Autowired
-    private CourseService courseService;
+@ExtendWith(MockitoExtension.class)
+@DisplayName("CourseServiceImpl Unit Tests")
+class CourseServiceImplTest {
 
-    @MockBean
+    @Mock
     private CourseRepository courseRepository;
+
+    @InjectMocks
+    private CourseServiceImpl courseService;
 
     private Course testCourse;
 
     @BeforeEach
-    public void setup() {
+    void setUp() {
         testCourse = new Course();
         testCourse.setCourseId(1);
-        testCourse.setTitle("Java Programming");
-        testCourse.setDescription("Learn Java");
+        testCourse.setTitle("Test Course");
+        testCourse.setDescription("Test Description");
+        testCourse.setInstructorId(101);
+        testCourse.setPrice(99.99);
         testCourse.setCategory("Programming");
         testCourse.setLevel("Beginner");
-        testCourse.setPrice(49.99);
-        testCourse.setInstructorId(1);
-        testCourse.setTotalDuration(120);
+        testCourse.setTotalDuration(300);
         testCourse.setIsPublished(true);
+        testCourse.setApprovalStatus("APPROVED");
         testCourse.setLanguage("English");
-        testCourse.setCreatedAt(LocalDate.now());
     }
 
-    /**
-     * Test 1: Create course successfully
-     */
-    @Test
-    public void testCreateCourse_Success() {
-        when(courseRepository.save(any(Course.class))).thenReturn(testCourse);
+    // ─── createCourse ─────────────────────────────────────────────────
 
-        Course result = courseService.createCourse(testCourse);
+    @Nested
+    @DisplayName("createCourse()")
+    class CreateCourse {
 
-        assertNotNull(result);
-        assertEquals("Java Programming", result.getTitle());
-        assertEquals(1, result.getInstructorId());
-        verify(courseRepository, times(1)).save(any(Course.class));
+        @Test
+        @DisplayName("Should create course with valid data")
+        void testCreateCourseSuccess() {
+            Course newCourse = new Course();
+            newCourse.setTitle("New Course");
+            newCourse.setInstructorId(101);
+            newCourse.setPrice(49.99);
+
+            when(courseRepository.save(any(Course.class))).thenReturn(newCourse);
+
+            Course created = courseService.createCourse(newCourse);
+
+            assertNotNull(created);
+            assertEquals("New Course", created.getTitle());
+            assertEquals("DRAFT", created.getApprovalStatus());
+            assertFalse(created.getIsPublished());
+            verify(courseRepository).save(newCourse);
+        }
+
+        @Test
+        @DisplayName("Should create free course with price 0")
+        void testCreateFreeCourse() {
+            Course freeCourse = new Course();
+            freeCourse.setTitle("Free Course");
+            freeCourse.setInstructorId(101);
+            freeCourse.setPrice(0.0);
+
+            when(courseRepository.save(any(Course.class))).thenReturn(freeCourse);
+
+            Course created = courseService.createCourse(freeCourse);
+
+            assertNotNull(created);
+            assertEquals(0.0, created.getPrice());
+        }
+
+        @Test
+        @DisplayName("Should throw when title is null")
+        void testCreateCourseNoTitle() {
+            Course noTitle = new Course();
+            noTitle.setInstructorId(101);
+            noTitle.setPrice(10.0);
+
+            RuntimeException ex = assertThrows(RuntimeException.class,
+                    () -> courseService.createCourse(noTitle));
+            assertEquals("Course title is required", ex.getMessage());
+            verify(courseRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Should throw when title is empty")
+        void testCreateCourseEmptyTitle() {
+            Course emptyTitle = new Course();
+            emptyTitle.setTitle("");
+            emptyTitle.setInstructorId(101);
+            emptyTitle.setPrice(10.0);
+
+            RuntimeException ex = assertThrows(RuntimeException.class,
+                    () -> courseService.createCourse(emptyTitle));
+            assertEquals("Course title is required", ex.getMessage());
+        }
+
+        @Test
+        @DisplayName("Should throw when instructorId is null")
+        void testCreateCourseNoInstructor() {
+            Course noInstructor = new Course();
+            noInstructor.setTitle("Valid Title");
+            noInstructor.setPrice(10.0);
+
+            RuntimeException ex = assertThrows(RuntimeException.class,
+                    () -> courseService.createCourse(noInstructor));
+            assertEquals("Instructor ID is required", ex.getMessage());
+        }
+
+        @Test
+        @DisplayName("Should throw when price is negative")
+        void testCreateCourseNegativePrice() {
+            Course negPrice = new Course();
+            negPrice.setTitle("Course");
+            negPrice.setInstructorId(101);
+            negPrice.setPrice(-10.0);
+
+            RuntimeException ex = assertThrows(RuntimeException.class,
+                    () -> courseService.createCourse(negPrice));
+            assertEquals("Course price must be non-negative", ex.getMessage());
+        }
+
+        @Test
+        @DisplayName("Should throw when price is null")
+        void testCreateCourseNullPrice() {
+            Course nullPrice = new Course();
+            nullPrice.setTitle("Course");
+            nullPrice.setInstructorId(101);
+            nullPrice.setPrice(null);
+
+            RuntimeException ex = assertThrows(RuntimeException.class,
+                    () -> courseService.createCourse(nullPrice));
+            assertEquals("Course price must be non-negative", ex.getMessage());
+        }
     }
 
-    /**
-     * Test 2: Create course without title - should throw exception
-     */
-    @Test
-    public void testCreateCourse_NoTitle_ThrowsException() {
-        Course invalidCourse = new Course();
-        invalidCourse.setInstructorId(1);
-        invalidCourse.setPrice(49.99);
+    // ─── getAllCourses ─────────────────────────────────────────────────
 
-        RuntimeException exception = assertThrows(RuntimeException.class, () -> {
-            courseService.createCourse(invalidCourse);
-        });
+    @Nested
+    @DisplayName("getAllCourses()")
+    class GetAllCourses {
 
-        assertEquals("Course title is required", exception.getMessage());
+        @Test
+        @DisplayName("Should return only published courses")
+        void testGetAllCourses() {
+            when(courseRepository.findByIsPublished(true)).thenReturn(List.of(testCourse));
+
+            List<Course> result = courseService.getAllCourses();
+
+            assertEquals(1, result.size());
+            assertTrue(result.get(0).getIsPublished());
+            verify(courseRepository).findByIsPublished(true);
+        }
+
+        @Test
+        @DisplayName("Should return empty when no published courses")
+        void testGetAllCoursesEmpty() {
+            when(courseRepository.findByIsPublished(true)).thenReturn(Collections.emptyList());
+
+            assertTrue(courseService.getAllCourses().isEmpty());
+        }
     }
 
-    /**
-     * Test 3: Create course without instructor ID - should throw exception
-     */
-    @Test
-    public void testCreateCourse_NoInstructor_ThrowsException() {
-        Course invalidCourse = new Course();
-        invalidCourse.setTitle("Java");
-        invalidCourse.setPrice(49.99);
+    // ─── getCourseById ────────────────────────────────────────────────
 
-        RuntimeException exception = assertThrows(RuntimeException.class, () -> {
-            courseService.createCourse(invalidCourse);
-        });
+    @Nested
+    @DisplayName("getCourseById()")
+    class GetCourseById {
 
-        assertEquals("Instructor ID is required", exception.getMessage());
+        @Test
+        @DisplayName("Should return course when found")
+        void testGetCourseById() {
+            when(courseRepository.findById(1)).thenReturn(Optional.of(testCourse));
+
+            Optional<Course> result = courseService.getCourseById(1);
+
+            assertTrue(result.isPresent());
+            assertEquals(1, result.get().getCourseId());
+            assertEquals("Test Course", result.get().getTitle());
+        }
+
+        @Test
+        @DisplayName("Should return empty when not found")
+        void testGetCourseByIdNotFound() {
+            when(courseRepository.findById(999)).thenReturn(Optional.empty());
+
+            Optional<Course> result = courseService.getCourseById(999);
+
+            assertTrue(result.isEmpty());
+        }
     }
 
-    /**
-     * Test 4: Get all courses (published only)
-     */
-    @Test
-    public void testGetAllCourses() {
-        List<Course> courses = Arrays.asList(testCourse);
-        when(courseRepository.findByIsPublished(true)).thenReturn(courses);
+    // ─── getCoursesByCategory ─────────────────────────────────────────
 
-        List<Course> result = courseService.getAllCourses();
+    @Nested
+    @DisplayName("getCoursesByCategory()")
+    class GetCoursesByCategory {
 
-        assertEquals(1, result.size());
-        assertTrue(result.get(0).getIsPublished());
-        verify(courseRepository, times(1)).findByIsPublished(true);
+        @Test
+        @DisplayName("Should return only published courses in category")
+        void testGetByCategoryFiltersPublished() {
+            Course unpublished = new Course();
+            unpublished.setCourseId(2);
+            unpublished.setCategory("Programming");
+            unpublished.setIsPublished(false);
+
+            when(courseRepository.findByCategory("Programming"))
+                    .thenReturn(List.of(testCourse, unpublished));
+
+            List<Course> result = courseService.getCoursesByCategory("Programming");
+
+            assertEquals(1, result.size());
+            assertTrue(result.get(0).getIsPublished());
+        }
+
+        @Test
+        @DisplayName("Should return empty for unknown category")
+        void testGetByCategoryEmpty() {
+            when(courseRepository.findByCategory("Unknown")).thenReturn(Collections.emptyList());
+
+            assertTrue(courseService.getCoursesByCategory("Unknown").isEmpty());
+        }
+
+        @Test
+        @DisplayName("Should return empty when all in category are unpublished")
+        void testGetByCategoryAllUnpublished() {
+            Course unpub = new Course();
+            unpub.setIsPublished(false);
+
+            when(courseRepository.findByCategory("Math")).thenReturn(List.of(unpub));
+
+            assertTrue(courseService.getCoursesByCategory("Math").isEmpty());
+        }
     }
 
-    /**
-     * Test 5: Get course by ID
-     */
-    @Test
-    public void testGetCourseById() {
-        when(courseRepository.findById(1)).thenReturn(Optional.of(testCourse));
+    // ─── getCoursesByInstructor ────────────────────────────────────────
 
-        Optional<Course> result = courseService.getCourseById(1);
+    @Nested
+    @DisplayName("getCoursesByInstructor()")
+    class GetCoursesByInstructor {
 
-        assertTrue(result.isPresent());
-        assertEquals("Java Programming", result.get().getTitle());
+        @Test
+        @DisplayName("Should return all courses by instructor")
+        void testGetByInstructor() {
+            when(courseRepository.findByInstructorId(101)).thenReturn(List.of(testCourse));
+
+            List<Course> result = courseService.getCoursesByInstructor(101);
+
+            assertEquals(1, result.size());
+            assertEquals(101, result.get(0).getInstructorId());
+        }
+
+        @Test
+        @DisplayName("Should return empty for unknown instructor")
+        void testGetByInstructorEmpty() {
+            when(courseRepository.findByInstructorId(999)).thenReturn(Collections.emptyList());
+
+            assertTrue(courseService.getCoursesByInstructor(999).isEmpty());
+        }
     }
 
-    /**
-     * Test 6: Get course by ID - Not found
-     */
-    @Test
-    public void testGetCourseById_NotFound() {
-        when(courseRepository.findById(999)).thenReturn(Optional.empty());
+    // ─── searchCourses ────────────────────────────────────────────────
 
-        Optional<Course> result = courseService.getCourseById(999);
+    @Nested
+    @DisplayName("searchCourses()")
+    class SearchCourses {
 
-        assertFalse(result.isPresent());
+        @Test
+        @DisplayName("Should return matching courses")
+        void testSearchCourses() {
+            when(courseRepository.searchByKeyword("Test")).thenReturn(List.of(testCourse));
+
+            List<Course> result = courseService.searchCourses("Test");
+
+            assertEquals(1, result.size());
+            assertTrue(result.get(0).getTitle().contains("Test"));
+            verify(courseRepository).searchByKeyword("Test");
+        }
+
+        @Test
+        @DisplayName("Should return empty for no matches")
+        void testSearchNoResults() {
+            when(courseRepository.searchByKeyword("xyz")).thenReturn(Collections.emptyList());
+
+            assertTrue(courseService.searchCourses("xyz").isEmpty());
+        }
     }
 
-    /**
-     * Test 7: Get courses by category
-     */
-    @Test
-    public void testGetCoursesByCategory() {
-        when(courseRepository.findByCategory("Programming")).thenReturn(Arrays.asList(testCourse));
+    // ─── updateCourse ─────────────────────────────────────────────────
 
-        List<Course> result = courseService.getCoursesByCategory("Programming");
+    @Nested
+    @DisplayName("updateCourse()")
+    class UpdateCourse {
 
-        assertEquals(1, result.size());
-        assertEquals("Programming", result.get(0).getCategory());
+        @Test
+        @DisplayName("Should update all provided fields")
+        void testUpdateAllFields() {
+            Course update = new Course();
+            update.setTitle("Updated Title");
+            update.setDescription("Updated Desc");
+            update.setCategory("Design");
+            update.setLevel("Advanced");
+            update.setPrice(149.99);
+            update.setThumbnailUrl("http://img.com/thumb.png");
+            update.setTotalDuration(600);
+            update.setLanguage("Spanish");
+
+            when(courseRepository.findById(1)).thenReturn(Optional.of(testCourse));
+            when(courseRepository.save(any(Course.class))).thenReturn(testCourse);
+
+            Course result = courseService.updateCourse(1, update);
+
+            assertEquals("Updated Title", result.getTitle());
+            assertEquals("Updated Desc", result.getDescription());
+            assertEquals("Design", result.getCategory());
+            assertEquals("Advanced", result.getLevel());
+            assertEquals(149.99, result.getPrice());
+            assertEquals("http://img.com/thumb.png", result.getThumbnailUrl());
+            assertEquals(600, result.getTotalDuration());
+            assertEquals("Spanish", result.getLanguage());
+            verify(courseRepository).save(any(Course.class));
+        }
+
+        @Test
+        @DisplayName("Should skip null fields during update")
+        void testUpdatePartialFields() {
+            Course partial = new Course();
+            partial.setTitle("New Title Only");
+            // all other fields null
+
+            when(courseRepository.findById(1)).thenReturn(Optional.of(testCourse));
+            when(courseRepository.save(any(Course.class))).thenReturn(testCourse);
+
+            Course result = courseService.updateCourse(1, partial);
+
+            assertEquals("New Title Only", result.getTitle());
+            // original description should remain
+            assertEquals("Test Description", result.getDescription());
+            verify(courseRepository).save(any(Course.class));
+        }
+
+        @Test
+        @DisplayName("Should throw when course not found")
+        void testUpdateNotFound() {
+            when(courseRepository.findById(999)).thenReturn(Optional.empty());
+            Course update = new Course();
+
+            RuntimeException ex = assertThrows(RuntimeException.class,
+                    () -> courseService.updateCourse(999, update));
+            assertTrue(ex.getMessage().contains("999"));
+            verify(courseRepository, never()).save(any());
+        }
     }
 
-    /**
-     * Test 8: Get courses by instructor
-     */
-    @Test
-    public void testGetCoursesByInstructor() {
-        when(courseRepository.findByInstructorId(1)).thenReturn(Arrays.asList(testCourse));
+    // ─── publishCourse ────────────────────────────────────────────────
 
-        List<Course> result = courseService.getCoursesByInstructor(1);
+    @Nested
+    @DisplayName("publishCourse()")
+    class PublishCourse {
 
-        assertEquals(1, result.size());
-        assertEquals(1, result.get(0).getInstructorId());
+        @Test
+        @DisplayName("Should set status to PENDING_APPROVAL")
+        void testPublishCourse() {
+            when(courseRepository.findById(1)).thenReturn(Optional.of(testCourse));
+
+            courseService.publishCourse(1);
+
+            assertFalse(testCourse.getIsPublished());
+            assertEquals("PENDING_APPROVAL", testCourse.getApprovalStatus());
+            assertNull(testCourse.getRejectionReason());
+            verify(courseRepository).save(testCourse);
+        }
+
+        @Test
+        @DisplayName("Should throw when course not found")
+        void testPublishNotFound() {
+            when(courseRepository.findById(999)).thenReturn(Optional.empty());
+
+            assertThrows(RuntimeException.class, () -> courseService.publishCourse(999));
+            verify(courseRepository, never()).save(any());
+        }
     }
 
-    /**
-     * Test 9: Search courses by keyword
-     */
-    @Test
-    public void testSearchCourses() {
-        when(courseRepository.searchByKeyword("Java")).thenReturn(Arrays.asList(testCourse));
+    // ─── approveCourse ────────────────────────────────────────────────
 
-        List<Course> result = courseService.searchCourses("Java");
+    @Nested
+    @DisplayName("approveCourse()")
+    class ApproveCourse {
 
-        assertEquals(1, result.size());
-        assertTrue(result.get(0).getTitle().contains("Java"));
+        @Test
+        @DisplayName("Should approve and publish course")
+        void testApproveCourse() {
+            testCourse.setApprovalStatus("PENDING_APPROVAL");
+            testCourse.setIsPublished(false);
+
+            when(courseRepository.findById(1)).thenReturn(Optional.of(testCourse));
+
+            courseService.approveCourse(1);
+
+            assertEquals("APPROVED", testCourse.getApprovalStatus());
+            assertTrue(testCourse.getIsPublished());
+            assertNull(testCourse.getRejectionReason());
+            verify(courseRepository).save(testCourse);
+        }
+
+        @Test
+        @DisplayName("Should clear rejection reason on approval")
+        void testApproveClearsRejection() {
+            testCourse.setRejectionReason("Previous rejection");
+            when(courseRepository.findById(1)).thenReturn(Optional.of(testCourse));
+
+            courseService.approveCourse(1);
+
+            assertNull(testCourse.getRejectionReason());
+        }
+
+        @Test
+        @DisplayName("Should throw when course not found")
+        void testApproveNotFound() {
+            when(courseRepository.findById(999)).thenReturn(Optional.empty());
+
+            assertThrows(RuntimeException.class, () -> courseService.approveCourse(999));
+        }
     }
 
-    /**
-     * Test 10: Update course successfully
-     */
-    @Test
-    public void testUpdateCourse_Success() {
-        when(courseRepository.findById(1)).thenReturn(Optional.of(testCourse));
-        when(courseRepository.save(any(Course.class))).thenReturn(testCourse);
+    // ─── rejectCourse ─────────────────────────────────────────────────
 
-        Course updatedCourse = new Course();
-        updatedCourse.setTitle("Advanced Java Programming");
+    @Nested
+    @DisplayName("rejectCourse()")
+    class RejectCourse {
 
-        Course result = courseService.updateCourse(1, updatedCourse);
+        @Test
+        @DisplayName("Should reject course with reason")
+        void testRejectCourse() {
+            testCourse.setApprovalStatus("PENDING_APPROVAL");
 
-        assertNotNull(result);
-        assertEquals("Advanced Java Programming", result.getTitle());
+            when(courseRepository.findById(1)).thenReturn(Optional.of(testCourse));
+
+            courseService.rejectCourse(1, "Poor content quality");
+
+            assertEquals("REJECTED", testCourse.getApprovalStatus());
+            assertFalse(testCourse.getIsPublished());
+            assertEquals("Poor content quality", testCourse.getRejectionReason());
+            verify(courseRepository).save(testCourse);
+        }
+
+        @Test
+        @DisplayName("Should throw when course not found")
+        void testRejectNotFound() {
+            when(courseRepository.findById(999)).thenReturn(Optional.empty());
+
+            assertThrows(RuntimeException.class,
+                    () -> courseService.rejectCourse(999, "reason"));
+            verify(courseRepository, never()).save(any());
+        }
     }
 
-    /**
-     * Test 11: Update course - Not found
-     */
-    @Test
-    public void testUpdateCourse_NotFound() {
-        when(courseRepository.findById(999)).thenReturn(Optional.empty());
+    // ─── getPendingCourses ────────────────────────────────────────────
 
-        Course updateData = new Course();
-        updateData.setTitle("Updated Title");
+    @Nested
+    @DisplayName("getPendingCourses()")
+    class GetPendingCourses {
 
-        RuntimeException exception = assertThrows(RuntimeException.class, () -> {
-            courseService.updateCourse(999, updateData);
-        });
+        @Test
+        @DisplayName("Should return pending courses")
+        void testGetPending() {
+            Course pending = new Course();
+            pending.setApprovalStatus("PENDING_APPROVAL");
 
-        assertEquals("Course not found with ID: 999", exception.getMessage());
+            when(courseRepository.findByApprovalStatus("PENDING_APPROVAL"))
+                    .thenReturn(List.of(pending));
+
+            List<Course> result = courseService.getPendingCourses();
+
+            assertEquals(1, result.size());
+            assertEquals("PENDING_APPROVAL", result.get(0).getApprovalStatus());
+        }
+
+        @Test
+        @DisplayName("Should return empty when no pending courses")
+        void testGetPendingEmpty() {
+            when(courseRepository.findByApprovalStatus("PENDING_APPROVAL"))
+                    .thenReturn(Collections.emptyList());
+
+            assertTrue(courseService.getPendingCourses().isEmpty());
+        }
     }
 
-    /**
-     * Test 12: Publish course
-     */
-    @Test
-    public void testPublishCourse() {
-        testCourse.setIsPublished(false);
-        when(courseRepository.findById(1)).thenReturn(Optional.of(testCourse));
-        when(courseRepository.save(any(Course.class))).thenReturn(testCourse);
+    // ─── deleteCourse ─────────────────────────────────────────────────
 
-        courseService.publishCourse(1);
+    @Nested
+    @DisplayName("deleteCourse()")
+    class DeleteCourse {
 
-        verify(courseRepository, times(1)).save(any(Course.class));
-        assertTrue(testCourse.getIsPublished());
+        @Test
+        @DisplayName("Should delete existing course")
+        void testDeleteCourse() {
+            when(courseRepository.existsById(1)).thenReturn(true);
+
+            courseService.deleteCourse(1);
+
+            verify(courseRepository).deleteById(1);
+        }
+
+        @Test
+        @DisplayName("Should throw when course not found")
+        void testDeleteNotFound() {
+            when(courseRepository.existsById(999)).thenReturn(false);
+
+            assertThrows(RuntimeException.class, () -> courseService.deleteCourse(999));
+            verify(courseRepository, never()).deleteById(999);
+        }
     }
 
-    /**
-     * Test 13: Delete course
-     */
-    @Test
-    public void testDeleteCourse() {
-        when(courseRepository.existsById(1)).thenReturn(true);
+    // ─── getFeaturedCourses ───────────────────────────────────────────
 
-        courseService.deleteCourse(1);
+    @Nested
+    @DisplayName("getFeaturedCourses()")
+    class GetFeaturedCourses {
 
-        verify(courseRepository, times(1)).deleteById(1);
+        @Test
+        @DisplayName("Should return featured courses")
+        void testGetFeatured() {
+            when(courseRepository.getFeaturedCourses()).thenReturn(List.of(testCourse));
+
+            List<Course> result = courseService.getFeaturedCourses();
+
+            assertEquals(1, result.size());
+            verify(courseRepository).getFeaturedCourses();
+        }
+
+        @Test
+        @DisplayName("Should return empty when no featured courses")
+        void testGetFeaturedEmpty() {
+            when(courseRepository.getFeaturedCourses()).thenReturn(Collections.emptyList());
+
+            assertTrue(courseService.getFeaturedCourses().isEmpty());
+        }
     }
 
-    /**
-     * Test 14: Delete course - Not found
-     */
-    @Test
-    public void testDeleteCourse_NotFound() {
-        when(courseRepository.existsById(999)).thenReturn(false);
+    // ─── getAllCoursesIncludingUnpublished ─────────────────────────────
 
-        RuntimeException exception = assertThrows(RuntimeException.class, () -> {
-            courseService.deleteCourse(999);
-        });
+    @Nested
+    @DisplayName("getAllCoursesIncludingUnpublished()")
+    class GetAllCoursesIncludingUnpublished {
 
-        assertEquals("Course not found with ID: 999", exception.getMessage());
-    }
+        @Test
+        @DisplayName("Should return all courses")
+        void testGetAllIncludingUnpublished() {
+            Course unpub = new Course();
+            unpub.setCourseId(2);
+            unpub.setIsPublished(false);
 
-    /**
-     * Test 15: Get featured courses
-     */
-    @Test
-    public void testGetFeaturedCourses() {
-        when(courseRepository.getFeaturedCourses()).thenReturn(Arrays.asList(testCourse));
+            when(courseRepository.findAll()).thenReturn(List.of(testCourse, unpub));
 
-        List<Course> result = courseService.getFeaturedCourses();
+            List<Course> result = courseService.getAllCoursesIncludingUnpublished();
 
-        assertEquals(1, result.size());
-    }
+            assertEquals(2, result.size());
+            verify(courseRepository).findAll();
+        }
 
-    /**
-     * Test 16: Get all courses including unpublished (admin)
-     */
-    @Test
-    public void testGetAllCoursesIncludingUnpublished() {
-        when(courseRepository.findAll()).thenReturn(Arrays.asList(testCourse));
+        @Test
+        @DisplayName("Should return empty when no courses")
+        void testGetAllEmpty() {
+            when(courseRepository.findAll()).thenReturn(Collections.emptyList());
 
-        List<Course> result = courseService.getAllCoursesIncludingUnpublished();
-
-        assertEquals(1, result.size());
-        verify(courseRepository, times(1)).findAll();
+            assertTrue(courseService.getAllCoursesIncludingUnpublished().isEmpty());
+        }
     }
 }

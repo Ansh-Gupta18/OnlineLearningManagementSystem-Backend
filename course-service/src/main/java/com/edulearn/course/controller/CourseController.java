@@ -17,8 +17,7 @@ import java.util.Map;
 import java.util.Optional;
 
 @RestController
-@RequestMapping("/courses")
-@CrossOrigin(origins = "*")
+@RequestMapping("/api/v1/courses")
 @Tag(name = "Courses", description = "Course Management API endpoints")
 public class CourseController {
 
@@ -260,7 +259,7 @@ public class CourseController {
      */
     @PutMapping("/{id}/publish")
     @PreAuthorize("hasRole('INSTRUCTOR')")
-    @Operation(summary = "Publish a course", description = "Publish a course to make it visible to students (INSTRUCTOR only)")
+    @Operation(summary = "Submit course for review", description = "Submit a course for admin review (INSTRUCTOR only)")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Course published successfully"),
             @ApiResponse(responseCode = "404", description = "Course not found"),
@@ -272,7 +271,7 @@ public class CourseController {
 
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
-            response.put("message", "Course published successfully");
+            response.put("message", "Course submitted for review");
 
             return ResponseEntity.ok(response);
         } catch (Exception e) {
@@ -283,13 +282,46 @@ public class CourseController {
         }
     }
 
+    @PutMapping("/{id}/approve")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, Object>> approveCourse(@PathVariable Integer id) {
+        try {
+            courseService.approveCourse(id);
+            return ResponseEntity.ok(Map.of("success", true, "message", "Course approved and published"));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("success", false, "message", e.getMessage()));
+        }
+    }
+
+    @PutMapping("/{id}/reject")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, Object>> rejectCourse(@PathVariable Integer id,
+            @RequestParam(defaultValue = "Rejected by admin review") String reason) {
+        try {
+            courseService.rejectCourse(id, reason);
+            return ResponseEntity.ok(Map.of("success", true, "message", "Course rejected"));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("success", false, "message", e.getMessage()));
+        }
+    }
+
+    @GetMapping("/pending")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, Object>> getPendingCourses() {
+        try {
+            return ResponseEntity.ok(Map.of("success", true, "data", courseService.getPendingCourses()));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("success", false, "message", e.getMessage()));
+        }
+    }
+
     /**
      * DELETE /courses/{id}
      * Delete course (INSTRUCTOR only)
      */
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('INSTRUCTOR')")
-    @Operation(summary = "Delete a course", description = "Delete a course (INSTRUCTOR only)")
+    @PreAuthorize("hasAnyRole('INSTRUCTOR', 'ADMIN')")
+    @Operation(summary = "Delete a course", description = "Delete a course (INSTRUCTOR or ADMIN)")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Course deleted successfully"),
             @ApiResponse(responseCode = "404", description = "Course not found"),

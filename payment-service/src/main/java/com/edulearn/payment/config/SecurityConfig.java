@@ -55,10 +55,10 @@ public class SecurityConfig {
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
                 .csrf().disable()
-                .cors().and()
+                .cors().disable()
                 .authorizeHttpRequests(authz -> authz
                         .requestMatchers("/api/v1/payments/create-order").authenticated()
-                        .requestMatchers("/api/v1/payments/verify").authenticated()
+                        .requestMatchers("/api/v1/payments/verify").permitAll()
                         .requestMatchers("/api/v1/payments/**").authenticated()
                         .requestMatchers("/api/v1/subscriptions/**").authenticated()
                         .requestMatchers("/swagger-ui.html").permitAll()
@@ -74,3 +74,4 @@ public class SecurityConfig {
         return http.build();
     }
 }
+

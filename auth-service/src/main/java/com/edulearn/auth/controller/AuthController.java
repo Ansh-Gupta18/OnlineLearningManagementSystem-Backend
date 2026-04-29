@@ -1,13 +1,19 @@
 package com.edulearn.auth.controller;
 
 import com.edulearn.auth.dto.AuthResponse;
+import com.edulearn.auth.dto.ChangePasswordRequest;
 import com.edulearn.auth.dto.LoginRequest;
 import com.edulearn.auth.dto.RegisterRequest;
+import com.edulearn.auth.dto.UpdateProfileRequest;
+import com.edulearn.auth.dto.UserSummaryDTO;
 import com.edulearn.auth.entity.User;
+import com.edulearn.auth.entity.UserRole;
+import com.edulearn.auth.repository.UserRepository;
 import com.edulearn.auth.service.AuthService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -16,14 +22,38 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
 @RestController
 @RequestMapping("/auth")
-@CrossOrigin(origins = "*")
+
 @Tag(name = "Authentication", description = "Authentication and Authorization API endpoints")
 public class AuthController {
 
     @Autowired
     private AuthService authService;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    // ─── Helper: User → UserSummaryDTO ──────────────────────────────────────
+    private UserSummaryDTO toSummaryDTO(User user) {
+        return new UserSummaryDTO(
+                user.getUserId(),
+                user.getEmail(),
+                user.getFullName(),
+                user.getRole().toString(),
+                user.getBio(),
+                user.getMobile(),
+                user.getCreatedAt()
+        );
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // PUBLIC ENDPOINTS
+    // ═══════════════════════════════════════════════════════════════════════════
 
     /**
      * POST /auth/register
@@ -37,7 +67,6 @@ public class AuthController {
     })
     public ResponseEntity<AuthResponse> register(@RequestBody RegisterRequest request) {
         try {
-            // Call service to register user
             User user = authService.register(
                     request.getEmail(),
                     request.getFullName(),
@@ -45,7 +74,6 @@ public class AuthController {
                     request.getRole()
             );
 
-            // Build success response
             AuthResponse response = new AuthResponse();
             response.setSuccess(true);
             response.setMessage("User registered successfully");
@@ -57,7 +85,6 @@ public class AuthController {
             return ResponseEntity.status(HttpStatus.CREATED).body(response);
 
         } catch (RuntimeException e) {
-            // Build error response
             AuthResponse response = new AuthResponse();
             response.setSuccess(false);
             response.setMessage(e.getMessage());
@@ -78,13 +105,9 @@ public class AuthController {
     })
     public ResponseEntity<AuthResponse> login(@RequestBody LoginRequest request) {
         try {
-            // Call service to login
             String token = authService.login(request.getEmail(), request.getPassword());
-
-            // Get user details
             User user = authService.getUserByEmail(request.getEmail()).orElseThrow();
 
-            // Build success response
             AuthResponse response = new AuthResponse();
             response.setSuccess(true);
             response.setMessage("Login successful");
@@ -97,7 +120,6 @@ public class AuthController {
             return ResponseEntity.ok(response);
 
         } catch (RuntimeException e) {
-            // Build error response
             AuthResponse response = new AuthResponse();
             response.setSuccess(false);
             response.setMessage(e.getMessage());
@@ -163,6 +185,197 @@ public class AuthController {
             response.setMessage(e.getMessage());
 
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // AUTHENTICATED ENDPOINTS (Backend Gap 1 & 5)
+    // ═══════════════════════════════════════════════════════════════════════════
+
+    /**
+     * GET /auth/me
+     * Get current user info from JWT
+     */
+    @GetMapping("/me")
+    @Operation(summary = "Get current user", description = "Retrieve the currently authenticated user's profile using the JWT token")
+    public ResponseEntity<AuthResponse> getCurrentUser(Authentication authentication) {
+        try {
+            Long userId = Long.parseLong(authentication.getName());
+            User user = authService.getUserById(userId)
+                    .orElseThrow(() -> new RuntimeException("User not found"));
+
+            AuthResponse response = new AuthResponse();
+            response.setSuccess(true);
+            response.setMessage("User retrieved successfully");
+            response.setUserId(user.getUserId());
+            response.setEmail(user.getEmail());
+            response.setFullName(user.getFullName());
+            response.setRole(user.getRole().toString());
+
+            return ResponseEntity.ok(response);
+
+        } catch (RuntimeException e) {
+            AuthResponse response = new AuthResponse();
+            response.setSuccess(false);
+            response.setMessage(e.getMessage());
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
+        }
+    }
+
+    /**
+     * GET /auth/user/{userId}
+     * Fetch user details by ID (used by instructor students page)
+     */
+    @GetMapping("/user/{userId}")
+    @Operation(summary = "Get user by ID", description = "Retrieve user details by user ID (authenticated users only)")
+    public ResponseEntity<Map<String, Object>> getUserById(@PathVariable Long userId) {
+        try {
+            User user = authService.getUserById(userId)
+                    .orElseThrow(() -> new RuntimeException("User not found"));
+            return ResponseEntity.ok(Map.of(
+                    "success", true,
+                    "message", "User retrieved successfully",
+                    "data", toSummaryDTO(user)
+            ));
+        } catch (RuntimeException e) {
+            Map<String, Object> errorResponse = new java.util.HashMap<>();
+            errorResponse.put("success", false);
+            errorResponse.put("message", e.getMessage());
+            errorResponse.put("data", null);
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse);
+        }
+    }
+
+    /**
+     * PUT /auth/profile
+     * Update fullName, bio, mobile
+     */
+    @PutMapping("/profile")
+    @Operation(summary = "Update profile", description = "Update user's fullName, bio, and mobile number")
+    public ResponseEntity<AuthResponse> updateProfile(@RequestBody UpdateProfileRequest request) {
+        try {
+            User updatedUser = authService.updateProfile(
+                    request.getUserId(),
+                    request.getFullName(),
+                    request.getBio(),
+                    request.getMobile()
+            );
+
+            AuthResponse response = new AuthResponse();
+            response.setSuccess(true);
+            response.setMessage("Profile updated successfully");
+            response.setUserId(updatedUser.getUserId());
+            response.setEmail(updatedUser.getEmail());
+            response.setFullName(updatedUser.getFullName());
+            response.setRole(updatedUser.getRole().toString());
+
+            return ResponseEntity.ok(response);
+
+        } catch (RuntimeException e) {
+            AuthResponse response = new AuthResponse();
+            response.setSuccess(false);
+            response.setMessage(e.getMessage());
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
+        }
+    }
+
+    /**
+     * POST /auth/change-password
+     * Change user password (validates old password first)
+     */
+    @PostMapping("/change-password")
+    @Operation(summary = "Change password", description = "Change user password by validating the old password first")
+    public ResponseEntity<AuthResponse> changePassword(@RequestBody ChangePasswordRequest request) {
+        try {
+            authService.changePassword(
+                    request.getUserId(),
+                    request.getOldPassword(),
+                    request.getNewPassword()
+            );
+
+            AuthResponse response = new AuthResponse();
+            response.setSuccess(true);
+            response.setMessage("Password changed successfully");
+
+            return ResponseEntity.ok(response);
+
+        } catch (RuntimeException e) {
+            AuthResponse response = new AuthResponse();
+            response.setSuccess(false);
+            response.setMessage(e.getMessage());
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // ADMIN ENDPOINTS (Backend Gap 2)
+    // ═══════════════════════════════════════════════════════════════════════════
+
+    /**
+     * GET /auth/users
+     * List all users (ADMIN only) — never exposes passwordHash
+     */
+    @GetMapping("/users")
+    @Operation(summary = "Get all users", description = "Retrieve all users (ADMIN only)")
+    public ResponseEntity<Map<String, Object>> getAllUsers() {
+        List<UserSummaryDTO> users = userRepository.findAll()
+                .stream()
+                .map(this::toSummaryDTO)
+                .collect(Collectors.toList());
+        return ResponseEntity.ok(Map.of(
+                "success", true,
+                "message", "Users retrieved successfully",
+                "data", users
+        ));
+    }
+
+    /**
+     * GET /auth/users/role/{role}
+     * Filter users by role (ADMIN only)
+     */
+    @GetMapping("/users/role/{role}")
+    @Operation(summary = "Get users by role", description = "Retrieve all users with a specific role (ADMIN only)")
+    public ResponseEntity<Map<String, Object>> getUsersByRole(@PathVariable String role) {
+        try {
+            UserRole userRole = UserRole.valueOf(role.toUpperCase());
+            List<UserSummaryDTO> users = userRepository.findAllByRole(userRole)
+                    .stream()
+                    .map(this::toSummaryDTO)
+                    .collect(Collectors.toList());
+            return ResponseEntity.ok(Map.of(
+                    "success", true,
+                    "message", "Users retrieved successfully",
+                    "data", users
+            ));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "success", false,
+                    "message", "Invalid role",
+                    "data", List.of()
+            ));
+        }
+    }
+
+    /**
+     * DELETE /auth/users/{userId}
+     * Delete user (ADMIN only)
+     */
+    @DeleteMapping("/users/{userId}")
+    @Operation(summary = "Delete user", description = "Delete a user by ID (ADMIN only)")
+    public ResponseEntity<AuthResponse> deleteUser(@PathVariable Long userId) {
+        try {
+            authService.deleteUser(userId);
+
+            AuthResponse response = new AuthResponse();
+            response.setSuccess(true);
+            response.setMessage("User deleted successfully");
+            return ResponseEntity.ok(response);
+
+        } catch (RuntimeException e) {
+            AuthResponse response = new AuthResponse();
+            response.setSuccess(false);
+            response.setMessage(e.getMessage());
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
         }
     }
 }

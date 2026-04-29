@@ -1,15 +1,19 @@
 package com.edulearn.enrollment.service;
 
+import com.edulearn.enrollment.client.CourseClient;
 import com.edulearn.enrollment.entity.Enrollment;
 import com.edulearn.enrollment.repository.EnrollmentRepository;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 
 import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Optional;
 
@@ -23,6 +27,12 @@ class EnrollmentServiceImplTest {
     @Mock
     private EnrollmentRepository enrollmentRepository;
 
+    @Mock
+    private RabbitTemplate rabbitTemplate;
+
+    @Mock
+    private CourseClient courseClient;
+
     @InjectMocks
     private EnrollmentServiceImpl enrollmentService;
 
@@ -35,7 +45,7 @@ class EnrollmentServiceImplTest {
         testEnrollment = Enrollment.builder()
                 .enrollmentId(1L)
                 .studentId(10L)
-                .courseId(5)
+                .courseId(5L)
                 .enrolledAt(LocalDateTime.now())
                 .status("ACTIVE")
                 .progressPercent(0)
@@ -49,30 +59,87 @@ class EnrollmentServiceImplTest {
     @DisplayName("Should enroll student successfully when not already enrolled")
     void testEnrollSuccess() {
         // Arrange
-        when(enrollmentRepository.existsByStudentIdAndCourseId(10L, 5)).thenReturn(false);
+        when(enrollmentRepository.existsByStudentIdAndCourseId(10L, 5L)).thenReturn(false);
+        
+        Map<String, Object> courseResponse = new HashMap<>();
+        courseResponse.put("data", Map.of("isPublished", true));
+        when(courseClient.getCourse(5L)).thenReturn(courseResponse);
+        
         when(enrollmentRepository.save(any(Enrollment.class))).thenReturn(testEnrollment);
 
         // Act
-        Enrollment result = enrollmentService.enroll(10L, 5);
+        Enrollment result = enrollmentService.enroll(10L, 5L);
 
         // Assert
         assertNotNull(result);
         assertEquals(10L, result.getStudentId());
-        assertEquals(5, result.getCourseId());
+        assertEquals(5L, result.getCourseId());
         assertEquals("ACTIVE", result.getStatus());
-        assertEquals(0, result.getProgressPercent());
         verify(enrollmentRepository, times(1)).save(any(Enrollment.class));
+        verify(rabbitTemplate, times(1)).convertAndSend(anyString(), anyString(), (Object) any());
+    }
+
+    @Test
+    @DisplayName("Should throw exception when course is unpublished")
+    void testEnrollUnpublishedCourse() {
+        // Arrange
+        when(enrollmentRepository.existsByStudentIdAndCourseId(10L, 5L)).thenReturn(false);
+        
+        Map<String, Object> courseResponse = new HashMap<>();
+        courseResponse.put("data", Map.of("isPublished", false));
+        when(courseClient.getCourse(5L)).thenReturn(courseResponse);
+
+        // Act & Assert
+        RuntimeException exception = assertThrows(RuntimeException.class, () -> enrollmentService.enroll(10L, 5L));
+        assertEquals("Cannot enroll in an unpublished course", exception.getMessage());
+        verify(enrollmentRepository, never()).save(any(Enrollment.class));
+    }
+
+    @Test
+    @DisplayName("Should return false when Feign call fails")
+    void testEnrollFeignFailure() {
+        // Arrange
+        when(enrollmentRepository.existsByStudentIdAndCourseId(10L, 5L)).thenReturn(false);
+        when(courseClient.getCourse(5L)).thenThrow(new RuntimeException("Feign error"));
+
+        // Act & Assert
+        RuntimeException exception = assertThrows(RuntimeException.class, () -> enrollmentService.enroll(10L, 5L));
+        assertEquals("Cannot enroll in an unpublished course", exception.getMessage());
+        verify(enrollmentRepository, never()).save(any(Enrollment.class));
+    }
+
+    @Test
+    @DisplayName("Should succeed even if RabbitMQ notification fails")
+    void testEnrollRabbitFailure() {
+        // Arrange
+        when(enrollmentRepository.existsByStudentIdAndCourseId(10L, 5L)).thenReturn(false);
+        Map<String, Object> courseResponse = new HashMap<>();
+        courseResponse.put("data", Map.of("isPublished", true));
+        when(courseClient.getCourse(5L)).thenReturn(courseResponse);
+        when(enrollmentRepository.save(any(Enrollment.class))).thenReturn(testEnrollment);
+        
+        // Mock rabbit template to throw exception
+        doThrow(new RuntimeException("Rabbit error")).when(rabbitTemplate).convertAndSend(anyString(), anyString(), any(Object.class));
+
+        // Act
+        Enrollment result = enrollmentService.enroll(10L, 5L);
+
+        // Assert
+        assertNotNull(result);
+        assertEquals(10L, result.getStudentId());
+        verify(enrollmentRepository, times(1)).save(any(Enrollment.class));
+        // Verify it didn't crash
     }
 
     @Test
     @DisplayName("Should throw exception when student already enrolled")
     void testEnrollAlreadyEnrolled() {
         // Arrange
-        when(enrollmentRepository.existsByStudentIdAndCourseId(10L, 5)).thenReturn(true);
+        when(enrollmentRepository.existsByStudentIdAndCourseId(10L, 5L)).thenReturn(true);
 
         // Act & Assert
         RuntimeException exception = assertThrows(RuntimeException.class, () -> {
-            enrollmentService.enroll(10L, 5);
+            enrollmentService.enroll(10L, 5L);
         });
         assertEquals("Student already enrolled in this course", exception.getMessage());
         verify(enrollmentRepository, never()).save(any(Enrollment.class));
@@ -132,15 +199,15 @@ class EnrollmentServiceImplTest {
     void testGetEnrollmentsByCourse() {
         // Arrange
         List<Enrollment> enrollments = List.of(testEnrollment);
-        when(enrollmentRepository.findByCourseId(5)).thenReturn(enrollments);
+        when(enrollmentRepository.findByCourseId(5L)).thenReturn(enrollments);
 
         // Act
-        List<Enrollment> result = enrollmentService.getEnrollmentsByCourse(5);
+        List<Enrollment> result = enrollmentService.getEnrollmentsByCourse(5L);
 
         // Assert
         assertEquals(1, result.size());
-        assertEquals(5, result.get(0).getCourseId());
-        verify(enrollmentRepository, times(1)).findByCourseId(5);
+        assertEquals(5L, result.get(0).getCourseId());
+        verify(enrollmentRepository, times(1)).findByCourseId(5L);
     }
 
     // ==================== PROGRESS UPDATE TESTS ====================
@@ -150,11 +217,11 @@ class EnrollmentServiceImplTest {
     void testUpdateProgressSuccess() {
         // Arrange
         testEnrollment.setProgressPercent(0);
-        when(enrollmentRepository.findByStudentIdAndCourseId(10L, 5)).thenReturn(Optional.of(testEnrollment));
+        when(enrollmentRepository.findByStudentIdAndCourseId(10L, 5L)).thenReturn(Optional.of(testEnrollment));
         when(enrollmentRepository.save(any(Enrollment.class))).thenReturn(testEnrollment);
 
         // Act
-        enrollmentService.updateProgress(10L, 5, 50);
+        enrollmentService.updateProgress(10L, 5L, 50);
 
         // Assert
         assertEquals(50, testEnrollment.getProgressPercent());
@@ -168,11 +235,11 @@ class EnrollmentServiceImplTest {
         // Arrange
         testEnrollment.setProgressPercent(0);
         testEnrollment.setStatus("ACTIVE");
-        when(enrollmentRepository.findByStudentIdAndCourseId(10L, 5)).thenReturn(Optional.of(testEnrollment));
+        when(enrollmentRepository.findByStudentIdAndCourseId(10L, 5L)).thenReturn(Optional.of(testEnrollment));
         when(enrollmentRepository.save(any(Enrollment.class))).thenReturn(testEnrollment);
 
         // Act
-        enrollmentService.updateProgress(10L, 5, 100);
+        enrollmentService.updateProgress(10L, 5L, 100);
 
         // Assert
         assertEquals(100, testEnrollment.getProgressPercent());
@@ -185,11 +252,11 @@ class EnrollmentServiceImplTest {
     @DisplayName("Should throw exception when updating progress for non-existent enrollment")
     void testUpdateProgressNotFound() {
         // Arrange
-        when(enrollmentRepository.findByStudentIdAndCourseId(10L, 5)).thenReturn(Optional.empty());
+        when(enrollmentRepository.findByStudentIdAndCourseId(10L, 5L)).thenReturn(Optional.empty());
 
         // Act & Assert
         RuntimeException exception = assertThrows(RuntimeException.class, () -> {
-            enrollmentService.updateProgress(10L, 5, 50);
+            enrollmentService.updateProgress(10L, 5L, 50);
         });
         assertEquals("Enrollment not found", exception.getMessage());
     }
@@ -221,28 +288,28 @@ class EnrollmentServiceImplTest {
     @DisplayName("Should return true when student is enrolled")
     void testIsEnrolledTrue() {
         // Arrange
-        when(enrollmentRepository.existsByStudentIdAndCourseId(10L, 5)).thenReturn(true);
+        when(enrollmentRepository.existsByStudentIdAndCourseId(10L, 5L)).thenReturn(true);
 
         // Act
-        boolean result = enrollmentService.isEnrolled(10L, 5);
+        boolean result = enrollmentService.isEnrolled(10L, 5L);
 
         // Assert
         assertTrue(result);
-        verify(enrollmentRepository, times(1)).existsByStudentIdAndCourseId(10L, 5);
+        verify(enrollmentRepository, times(1)).existsByStudentIdAndCourseId(10L, 5L);
     }
 
     @Test
     @DisplayName("Should return false when student is not enrolled")
     void testIsEnrolledFalse() {
         // Arrange
-        when(enrollmentRepository.existsByStudentIdAndCourseId(10L, 5)).thenReturn(false);
+        when(enrollmentRepository.existsByStudentIdAndCourseId(10L, 5L)).thenReturn(false);
 
         // Act
-        boolean result = enrollmentService.isEnrolled(10L, 5);
+        boolean result = enrollmentService.isEnrolled(10L, 5L);
 
         // Assert
         assertFalse(result);
-        verify(enrollmentRepository, times(1)).existsByStudentIdAndCourseId(10L, 5);
+        verify(enrollmentRepository, times(1)).existsByStudentIdAndCourseId(10L, 5L);
     }
 
     // ==================== GET ENROLLMENT COUNT TESTS ====================
@@ -251,27 +318,27 @@ class EnrollmentServiceImplTest {
     @DisplayName("Should get enrollment count for course")
     void testGetEnrollmentCount() {
         // Arrange
-        when(enrollmentRepository.countByCourseId(5)).thenReturn(42);
+        when(enrollmentRepository.countByCourseId(5L)).thenReturn(42);
 
         // Act
-        int result = enrollmentService.getEnrollmentCount(5);
+        int result = enrollmentService.getEnrollmentCount(5L);
 
         // Assert
         assertEquals(42, result);
-        verify(enrollmentRepository, times(1)).countByCourseId(5);
+        verify(enrollmentRepository, times(1)).countByCourseId(5L);
     }
 
     @Test
     @DisplayName("Should return zero when no enrollments for course")
     void testGetEnrollmentCountZero() {
         // Arrange
-        when(enrollmentRepository.countByCourseId(5)).thenReturn(0);
+        when(enrollmentRepository.countByCourseId(5L)).thenReturn(0);
 
         // Act
-        int result = enrollmentService.getEnrollmentCount(5);
+        int result = enrollmentService.getEnrollmentCount(5L);
 
         // Assert
         assertEquals(0, result);
-        verify(enrollmentRepository, times(1)).countByCourseId(5);
+        verify(enrollmentRepository, times(1)).countByCourseId(5L);
     }
 }

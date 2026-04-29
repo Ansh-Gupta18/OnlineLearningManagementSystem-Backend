@@ -5,19 +5,20 @@ import java.util.List;
 
 public interface EnrollmentService {
 
-    Enrollment enroll(Long studentId, Integer courseId);
+    Enrollment enroll(Long studentId, Long courseId);
 
     void unenroll(Long enrollmentId);
 
     List<Enrollment> getEnrollmentsByStudent(Long studentId);
 
-    List<Enrollment> getEnrollmentsByCourse(Integer courseId);
+    List<Enrollment> getEnrollmentsByCourse(Long courseId);
 
-    void updateProgress(Long studentId, Integer courseId, Integer progressPercent);
+    void updateProgress(Long studentId, Long courseId, Integer progressPercent);
 
     void markComplete(Long enrollmentId);
 
-    boolean isEnrolled(Long studentId, Integer courseId);
+    boolean isEnrolled(Long studentId, Long courseId);
 
-    int getEnrollmentCount(Integer courseId);
+    int getEnrollmentCount(Long courseId);
 }
+

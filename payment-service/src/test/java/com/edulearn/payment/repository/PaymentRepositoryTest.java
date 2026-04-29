@@ -44,8 +44,8 @@ class PaymentRepositoryTest {
         }
 
         testPayment = Payment.builder()
-                .studentId(1)
-                .courseId(5)
+                .studentId(1L)
+                .courseId(5L)
                 .amount(1499.0)
                 .status("SUCCESS")
                 .mode("ONLINE")
@@ -64,7 +64,7 @@ class PaymentRepositoryTest {
         // Assert
         assertNotNull(savedPayment.getPaymentId());
         assertEquals("SUCCESS", savedPayment.getStatus());
-        assertEquals(1, savedPayment.getStudentId());
+        assertEquals(1L, savedPayment.getStudentId());
     }
 
     @Test
@@ -88,11 +88,11 @@ class PaymentRepositoryTest {
         paymentRepository.save(testPayment);
 
         // Act
-        List<Payment> payments = paymentRepository.findByStudentId(1);
+        List<Payment> payments = paymentRepository.findByStudentId(1L);
 
         // Assert
         assertEquals(1, payments.size());
-        assertEquals(1, payments.get(0).getStudentId());
+        assertEquals(1L, payments.get(0).getStudentId());
     }
 
     @Test
@@ -137,3 +137,4 @@ class PaymentRepositoryTest {
         assertTrue(foundPayment.isEmpty());
     }
 }
+

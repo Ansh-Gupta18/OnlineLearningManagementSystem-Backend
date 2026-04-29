@@ -24,6 +24,23 @@ public class CourseServiceImpl implements CourseService {
         if (course.getPrice() == null || course.getPrice() < 0) {
             throw new RuntimeException("Course price must be non-negative");
         }
+        course.setApprovalStatus("DRAFT");
+        course.setIsPublished(false);
+        
+        // Set default values for mandatory fields if not provided
+        if (course.getCategory() == null) {
+            course.setCategory("Development");
+        }
+        if (course.getLevel() == null) {
+            course.setLevel("Beginner");
+        }
+        if (course.getTotalDuration() == null) {
+            course.setTotalDuration(0);
+        }
+        if (course.getLanguage() == null) {
+            course.setLanguage("English");
+        }
+        
         return courseRepository.save(course);
     }
 
@@ -102,8 +119,41 @@ public class CourseServiceImpl implements CourseService {
         }
 
         Course courseToPublish = course.get();
-        courseToPublish.setIsPublished(true);
+        courseToPublish.setIsPublished(false);
+        courseToPublish.setApprovalStatus("PENDING_APPROVAL");
+        courseToPublish.setRejectionReason(null);
         courseRepository.save(courseToPublish);
+    }
+
+    @Override
+    public void approveCourse(Integer id) {
+        Optional<Course> course = courseRepository.findById(id);
+        if (course.isEmpty()) {
+            throw new RuntimeException("Course not found with ID: " + id);
+        }
+        Course approvedCourse = course.get();
+        approvedCourse.setApprovalStatus("APPROVED");
+        approvedCourse.setIsPublished(true);
+        approvedCourse.setRejectionReason(null);
+        courseRepository.save(approvedCourse);
+    }
+
+    @Override
+    public void rejectCourse(Integer id, String reason) {
+        Optional<Course> course = courseRepository.findById(id);
+        if (course.isEmpty()) {
+            throw new RuntimeException("Course not found with ID: " + id);
+        }
+        Course rejectedCourse = course.get();
+        rejectedCourse.setApprovalStatus("REJECTED");
+        rejectedCourse.setIsPublished(false);
+        rejectedCourse.setRejectionReason(reason);
+        courseRepository.save(rejectedCourse);
+    }
+
+    @Override
+    public List<Course> getPendingCourses() {
+        return courseRepository.findByApprovalStatus("PENDING_APPROVAL");
     }
 
     @Override

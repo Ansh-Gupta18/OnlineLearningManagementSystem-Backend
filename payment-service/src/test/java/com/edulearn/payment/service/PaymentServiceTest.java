@@ -45,9 +45,9 @@ class PaymentServiceTest {
     void setUp() {
         // Initialize test data
         testPayment = Payment.builder()
-                .paymentId(1)
-                .studentId(1)
-                .courseId(5)
+                .paymentId(1L)
+                .studentId(1L)
+                .courseId(5L)
                 .amount(1499.0)
                 .status("SUCCESS")
                 .mode("ONLINE")
@@ -56,8 +56,8 @@ class PaymentServiceTest {
                 .build();
 
         testSubscription = Subscription.builder()
-                .subscriptionId(1)
-                .studentId(1)
+                .subscriptionId(1L)
+                .studentId(1L)
                 .plan("MONTHLY")
                 .startDate(LocalDate.now())
                 .endDate(LocalDate.now().plusDays(30))
@@ -72,7 +72,7 @@ class PaymentServiceTest {
     @DisplayName("Should create MONTHLY subscription successfully")
     void testSubscribeMonthlySuccess() {
         // Arrange
-        Integer studentId = 1;
+        Long studentId = 1L;
         String plan = "MONTHLY";
 
         when(subscriptionRepository.findByStudentIdAndStatus(studentId, "ACTIVE"))
@@ -95,12 +95,12 @@ class PaymentServiceTest {
     @DisplayName("Should create ANNUAL subscription with correct duration")
     void testSubscribeAnnualSuccess() {
         // Arrange
-        Integer studentId = 2;
+        Long studentId = 2L;
         String plan = "ANNUAL";
 
         Subscription annualSubscription = Subscription.builder()
-                .subscriptionId(2)
-                .studentId(2)
+                .subscriptionId(2L)
+                .studentId(2L)
                 .plan("ANNUAL")
                 .startDate(LocalDate.now())
                 .endDate(LocalDate.now().plusDays(365))
@@ -123,10 +123,49 @@ class PaymentServiceTest {
     }
 
     @Test
+    @DisplayName("Should create FREE subscription successfully")
+    void testSubscribeFreeSuccess() {
+        // Arrange
+        Long studentId = 3L;
+        String plan = "FREE";
+        Subscription freeSub = Subscription.builder()
+                .studentId(3L)
+                .plan("FREE")
+                .status("ACTIVE")
+                .endDate(LocalDate.now().plusDays(36500))
+                .build();
+
+        when(subscriptionRepository.findByStudentIdAndStatus(studentId, "ACTIVE"))
+                .thenReturn(Optional.empty());
+        when(subscriptionRepository.save(any(Subscription.class)))
+                .thenReturn(freeSub);
+
+        // Act
+        Subscription result = paymentService.subscribe(studentId, plan);
+
+        // Assert
+        assertEquals("FREE", result.getPlan());
+    }
+
+    @Test
+    @DisplayName("Should throw exception for unknown plan")
+    void testSubscribeInvalidPlan() {
+        // Arrange
+        Long studentId = 1L;
+        String plan = "INVALID";
+
+        when(subscriptionRepository.findByStudentIdAndStatus(studentId, "ACTIVE"))
+                .thenReturn(Optional.empty());
+
+        // Act & Assert
+        assertThrows(RuntimeException.class, () -> paymentService.subscribe(studentId, plan));
+    }
+
+    @Test
     @DisplayName("Should throw exception when student already has active subscription")
     void testSubscribeThrowsExceptionWhenAlreadyActive() {
         // Arrange
-        Integer studentId = 1;
+        Long studentId = 1L;
         String plan = "MONTHLY";
 
         when(subscriptionRepository.findByStudentIdAndStatus(studentId, "ACTIVE"))
@@ -141,13 +180,25 @@ class PaymentServiceTest {
     }
 
     @Test
+    @DisplayName("Should throw exception when canceling non-existent subscription")
+    void testCancelSubscriptionNotFound() {
+        // Arrange
+        Long studentId = 1L;
+        when(subscriptionRepository.findByStudentIdAndStatus(studentId, "ACTIVE"))
+                .thenReturn(Optional.empty());
+
+        // Act & Assert
+        assertThrows(RuntimeException.class, () -> paymentService.cancelSubscription(studentId));
+    }
+
+    @Test
     @DisplayName("Should cancel active subscription successfully")
     void testCancelSubscriptionSuccess() {
         // Arrange
-        Integer studentId = 1;
+        Long studentId = 1L;
         Subscription activeSubscription = Subscription.builder()
-                .subscriptionId(1)
-                .studentId(1)
+                .subscriptionId(1L)
+                .studentId(1L)
                 .plan("MONTHLY")
                 .startDate(LocalDate.now())
                 .endDate(LocalDate.now().plusDays(30))
@@ -171,10 +222,10 @@ class PaymentServiceTest {
     @DisplayName("Should return true when subscription is active and not expired")
     void testIsSubscriptionActiveTrueWhenActive() {
         // Arrange
-        Integer studentId = 1;
+        Long studentId = 1L;
         Subscription activeSubscription = Subscription.builder()
-                .subscriptionId(1)
-                .studentId(1)
+                .subscriptionId(1L)
+                .studentId(1L)
                 .plan("MONTHLY")
                 .startDate(LocalDate.now())
                 .endDate(LocalDate.now().plusDays(15))
@@ -196,10 +247,10 @@ class PaymentServiceTest {
     @DisplayName("Should return false when subscription has expired")
     void testIsSubscriptionActiveFalseWhenExpired() {
         // Arrange
-        Integer studentId = 1;
+        Long studentId = 1L;
         Subscription expiredSubscription = Subscription.builder()
-                .subscriptionId(1)
-                .studentId(1)
+                .subscriptionId(1L)
+                .studentId(1L)
                 .plan("MONTHLY")
                 .startDate(LocalDate.now().minusDays(30))
                 .endDate(LocalDate.now().minusDays(1))
@@ -221,7 +272,7 @@ class PaymentServiceTest {
     @DisplayName("Should return false when no subscription exists")
     void testIsSubscriptionActiveFalseWhenNone() {
         // Arrange
-        Integer studentId = 1;
+        Long studentId = 1L;
 
         when(subscriptionRepository.findByStudentIdAndStatus(studentId, "ACTIVE"))
                 .thenReturn(Optional.empty());
@@ -239,7 +290,7 @@ class PaymentServiceTest {
     @DisplayName("Should get all payments for a student")
     void testGetPaymentsByStudent() {
         // Arrange
-        Integer studentId = 1;
+        Long studentId = 1L;
         List<Payment> payments = List.of(testPayment);
 
         when(paymentRepository.findByStudentId(studentId))
@@ -259,7 +310,7 @@ class PaymentServiceTest {
     @DisplayName("Should get payment history sorted by date")
     void testGetPaymentHistory() {
         // Arrange
-        Integer studentId = 1;
+        Long studentId = 1L;
         List<Payment> payments = List.of(testPayment);
 
         when(paymentRepository.findByStudentIdOrderByPaidAtDesc(studentId))
@@ -280,7 +331,7 @@ class PaymentServiceTest {
     @DisplayName("Should refund payment successfully")
     void testRefundPaymentSuccess() {
         // Arrange
-        Integer paymentId = 1;
+        Long paymentId = 1L;
         Payment payment = testPayment.builder()
                 .paymentId(paymentId)
                 .status("SUCCESS")
@@ -307,7 +358,7 @@ class PaymentServiceTest {
     @DisplayName("Should throw exception when payment not found for refund")
     void testRefundPaymentThrowsExceptionWhenNotFound() {
         // Arrange
-        Integer paymentId = 999;
+        Long paymentId = 999L;
 
         when(paymentRepository.findById(paymentId))
                 .thenReturn(Optional.empty());
@@ -324,7 +375,7 @@ class PaymentServiceTest {
     @DisplayName("Should get active subscription for student")
     void testGetSubscriptionByStudent() {
         // Arrange
-        Integer studentId = 1;
+        Long studentId = 1L;
 
         when(subscriptionRepository.findByStudentIdAndStatus(studentId, "ACTIVE"))
                 .thenReturn(Optional.of(testSubscription));
@@ -342,7 +393,7 @@ class PaymentServiceTest {
     @DisplayName("Should return empty optional when no active subscription")
     void testGetSubscriptionByStudentReturnsEmptyWhenNone() {
         // Arrange
-        Integer studentId = 1;
+        Long studentId = 1L;
 
         when(subscriptionRepository.findByStudentIdAndStatus(studentId, "ACTIVE"))
                 .thenReturn(Optional.empty());
@@ -354,3 +405,4 @@ class PaymentServiceTest {
         assertTrue(result.isEmpty());
     }
 }
+

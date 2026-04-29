@@ -24,6 +24,7 @@ public interface CourseRepository extends JpaRepository<Course, Integer> {
 
     // Find courses by publication status
     List<Course> findByIsPublished(Boolean isPublished);
+    List<Course> findByApprovalStatus(String approvalStatus);
 
     // Find courses with price less than or equal to
     List<Course> findByPriceLessThanEqual(Double price);

@@ -1,6 +1,7 @@
 package com.edulearn.progress.service;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import com.edulearn.progress.entity.Progress;
 import com.edulearn.progress.entity.Certificate;
@@ -11,21 +12,22 @@ import com.edulearn.progress.entity.Certificate;
  */
 public interface ProgressService {
 
-    void trackProgress(Integer studentId, Integer courseId, Integer lessonId, Integer watchedSeconds);
+    void trackProgress(Long studentId, Long courseId, Long lessonId, Integer watchedSeconds);
 
-    void markLessonComplete(Integer studentId, Integer courseId, Integer lessonId);
+    Map<String, Object> markLessonComplete(Long studentId, Long courseId, Long lessonId);
 
-    Integer getCourseProgress(Integer studentId, Integer courseId);
+    Integer getCourseProgress(Long studentId, Long courseId);
 
-    Optional<Progress> getLessonProgress(Integer studentId, Integer lessonId);
+    Optional<Progress> getLessonProgress(Long studentId, Long lessonId);
 
-    Certificate issueCertificate(Integer studentId, Integer courseId);
+    Certificate issueCertificate(Long studentId, Long courseId);
 
-    Optional<Certificate> getCertificate(Integer studentId, Integer courseId);
+    Optional<Certificate> getCertificate(Long studentId, Long courseId);
 
     Optional<Certificate> verifyCertificate(String verificationCode);
 
-    List<Progress> getAllProgressByStudent(Integer studentId);
+    List<Progress> getAllProgressByStudent(Long studentId);
 
-    List<Certificate> getAllCertificatesByStudent(Integer studentId);
+    List<Certificate> getAllCertificatesByStudent(Long studentId);
 }
+

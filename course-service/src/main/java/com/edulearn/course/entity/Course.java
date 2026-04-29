@@ -44,9 +44,21 @@ public class Course {
     @Column(nullable = false, columnDefinition = "BOOLEAN DEFAULT FALSE")
     private Boolean isPublished = false;
 
+    @Column(nullable = false, length = 20)
+    private String approvalStatus = "DRAFT";
+
+    @Column(length = 500)
+    private String rejectionReason;
+
     @Column(nullable = false)
     private LocalDate createdAt = LocalDate.now();
 
     @Column(length = 50)
     private String language;
+
+    @Column
+    private Double averageRating = 0.0;
+
+    @Column
+    private Integer ratingCount = 0;
 }

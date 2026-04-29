@@ -183,4 +183,112 @@ class AuthServiceImplTest {
         assertEquals(userId, result);
         verify(jwtTokenProvider, times(1)).validateToken(token);
     }
+
+    @Test
+    @DisplayName("Logout - Should complete successfully")
+    void testLogout() {
+        // Act & Assert
+        assertDoesNotThrow(() -> authService.logout("some-token"));
+    }
+
+    @Test
+    @DisplayName("RefreshToken - Should return new token")
+    void testRefreshToken() {
+        String oldToken = "old-token";
+        String newToken = "new-token";
+        User user = new User();
+        user.setUserId(1L);
+
+        when(jwtTokenProvider.validateToken(oldToken)).thenReturn("1");
+        when(userRepository.findByUserId(1L)).thenReturn(Optional.of(user));
+        when(jwtTokenProvider.generateToken(user)).thenReturn(newToken);
+
+        String result = authService.refreshToken(oldToken);
+        assertEquals(newToken, result);
+    }
+
+    @Test
+    @DisplayName("GetUserById - Should return user")
+    void testGetUserById() {
+        User user = new User();
+        user.setUserId(1L);
+        when(userRepository.findByUserId(1L)).thenReturn(Optional.of(user));
+
+        Optional<User> result = authService.getUserById(1L);
+        assertTrue(result.isPresent());
+    }
+
+    @Test
+    @DisplayName("ChangePassword - Should update password")
+    void testChangePassword() {
+        User user = new User();
+        user.setUserId(1L);
+        user.setPasswordHash(passwordEncoder.encode("oldPass"));
+
+        when(userRepository.findByUserId(1L)).thenReturn(Optional.of(user));
+
+        authService.changePassword(1L, "oldPass", "newPass");
+        verify(userRepository).save(user);
+    }
+
+    @Test
+    @DisplayName("UpdateProfile - Should update user info")
+    void testUpdateProfile() {
+        User user = new User();
+        user.setUserId(1L);
+        when(userRepository.findByUserId(1L)).thenReturn(Optional.of(user));
+        when(userRepository.save(any(User.class))).thenReturn(user);
+
+        User result = authService.updateProfile(1L, "New Name", "New Bio", "123456");
+        assertEquals("New Name", result.getFullName());
+        assertEquals("New Bio", result.getBio());
+    }
+
+    @Test
+    @DisplayName("DeleteUser - Should delete user")
+    void testDeleteUser() {
+        when(userRepository.existsById(1L)).thenReturn(true);
+        authService.deleteUser(1L);
+        verify(userRepository).deleteById(1L);
+    }
+
+    @Test
+    @DisplayName("RefreshToken - Should throw exception if user not found")
+    void testRefreshTokenUserNotFound() {
+        when(jwtTokenProvider.validateToken(any())).thenReturn("1");
+        when(userRepository.findByUserId(1L)).thenReturn(Optional.empty());
+
+        assertThrows(RuntimeException.class, () -> authService.refreshToken("token"));
+    }
+
+    @Test
+    @DisplayName("ChangePassword - Should throw exception if user not found")
+    void testChangePasswordUserNotFound() {
+        when(userRepository.findByUserId(1L)).thenReturn(Optional.empty());
+        assertThrows(RuntimeException.class, () -> authService.changePassword(1L, "old", "new"));
+    }
+
+    @Test
+    @DisplayName("ChangePassword - Should throw exception if old password incorrect")
+    void testChangePasswordIncorrectOld() {
+        User user = new User();
+        user.setPasswordHash(passwordEncoder.encode("correct"));
+        when(userRepository.findByUserId(1L)).thenReturn(Optional.of(user));
+
+        assertThrows(RuntimeException.class, () -> authService.changePassword(1L, "wrong", "new"));
+    }
+
+    @Test
+    @DisplayName("UpdateProfile - Should throw exception if user not found")
+    void testUpdateProfileUserNotFound() {
+        when(userRepository.findByUserId(1L)).thenReturn(Optional.empty());
+        assertThrows(RuntimeException.class, () -> authService.updateProfile(1L, "name", "bio", "123"));
+    }
+
+    @Test
+    @DisplayName("DeleteUser - Should throw exception if user not found")
+    void testDeleteUserNotFound() {
+        when(userRepository.existsById(1L)).thenReturn(false);
+        assertThrows(RuntimeException.class, () -> authService.deleteUser(1L));
+    }
 }

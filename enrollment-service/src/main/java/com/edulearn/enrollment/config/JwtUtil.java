@@ -34,3 +34,4 @@ public class JwtUtil {
         return extractAllClaims(token).get("userId", Integer.class);
     }
 }
+

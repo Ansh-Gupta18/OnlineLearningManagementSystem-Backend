@@ -13,15 +13,18 @@ import java.util.Optional;
  * Handles all database operations for payments
  */
 @Repository
-public interface PaymentRepository extends JpaRepository<Payment, Integer> {
+public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
-    List<Payment> findByStudentId(Integer studentId);
+    List<Payment> findByStudentId(Long studentId);
 
-    List<Payment> findByCourseId(Integer courseId);
+    List<Payment> findByCourseId(Long courseId);
 
     List<Payment> findByStatus(String status);
 
     Optional<Payment> findByTransactionId(String transactionId);
 
-    List<Payment> findByStudentIdOrderByPaidAtDesc(Integer studentId);
+    Optional<Payment> findByRazorpayOrderId(String razorpayOrderId);
+
+    List<Payment> findByStudentIdOrderByPaidAtDesc(Long studentId);
 }
+

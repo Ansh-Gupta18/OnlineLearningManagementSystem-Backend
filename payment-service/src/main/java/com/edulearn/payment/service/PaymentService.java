@@ -13,22 +13,25 @@ import com.edulearn.payment.entity.Subscription;
  */
 public interface PaymentService {
 
-    Map<String, String> createOrder(Integer studentId, Integer courseId, Double amount);
+    Map<String, String> createOrder(Long studentId, Long courseId, Double amount);
 
     Payment verifyPayment(String razorpayOrderId, String razorpayPaymentId,
-                         String razorpaySignature, Integer studentId, Integer courseId);
+                         String razorpaySignature, Long studentId, Long courseId);
 
-    List<Payment> getPaymentsByStudent(Integer studentId);
+    String getRazorpayKeyId();
 
-    List<Payment> getPaymentHistory(Integer studentId);
+    List<Payment> getPaymentsByStudent(Long studentId);
 
-    Subscription subscribe(Integer studentId, String plan);
+    List<Payment> getPaymentHistory(Long studentId);
 
-    void cancelSubscription(Integer studentId);
+    Subscription subscribe(Long studentId, String plan);
 
-    boolean isSubscriptionActive(Integer studentId);
+    void cancelSubscription(Long studentId);
 
-    Payment refundPayment(Integer paymentId);
+    boolean isSubscriptionActive(Long studentId);
 
-    Optional<Subscription> getSubscriptionByStudent(Integer studentId);
+    Payment refundPayment(Long paymentId);
+
+    Optional<Subscription> getSubscriptionByStudent(Long studentId);
 }
+

@@ -24,10 +24,10 @@ public class Subscription {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Integer subscriptionId;
+    private Long subscriptionId;
 
     @Column(nullable = false)
-    private Integer studentId;
+    private Long studentId;
 
     @Column(nullable = false)
     private String plan; // "FREE", "MONTHLY", "ANNUAL"
@@ -61,11 +61,11 @@ public class Subscription {
     }
 
     // Explicit getters and setters
-    public Integer getSubscriptionId() { return subscriptionId; }
-    public void setSubscriptionId(Integer subscriptionId) { this.subscriptionId = subscriptionId; }
+    public Long getSubscriptionId() { return subscriptionId; }
+    public void setSubscriptionId(Long subscriptionId) { this.subscriptionId = subscriptionId; }
 
-    public Integer getStudentId() { return studentId; }
-    public void setStudentId(Integer studentId) { this.studentId = studentId; }
+    public Long getStudentId() { return studentId; }
+    public void setStudentId(Long studentId) { this.studentId = studentId; }
 
     public String getPlan() { return plan; }
     public void setPlan(String plan) { this.plan = plan; }
@@ -91,8 +91,8 @@ public class Subscription {
     }
 
     public static class SubscriptionBuilder {
-        private Integer subscriptionId;
-        private Integer studentId;
+        private Long subscriptionId;
+        private Long studentId;
         private String plan;
         private LocalDate startDate;
         private LocalDate endDate;
@@ -100,8 +100,8 @@ public class Subscription {
         private Double amountPaid;
         private Boolean autoRenew;
 
-        public SubscriptionBuilder subscriptionId(Integer subscriptionId) { this.subscriptionId = subscriptionId; return this; }
-        public SubscriptionBuilder studentId(Integer studentId) { this.studentId = studentId; return this; }
+        public SubscriptionBuilder subscriptionId(Long subscriptionId) { this.subscriptionId = subscriptionId; return this; }
+        public SubscriptionBuilder studentId(Long studentId) { this.studentId = studentId; return this; }
         public SubscriptionBuilder plan(String plan) { this.plan = plan; return this; }
         public SubscriptionBuilder startDate(LocalDate startDate) { this.startDate = startDate; return this; }
         public SubscriptionBuilder endDate(LocalDate endDate) { this.endDate = endDate; return this; }
@@ -123,3 +123,4 @@ public class Subscription {
         }
     }
 }
+

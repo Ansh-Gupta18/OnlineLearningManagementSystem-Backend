@@ -14,13 +14,14 @@ import java.util.Optional;
  * Handles all database operations for subscriptions
  */
 @Repository
-public interface SubscriptionRepository extends JpaRepository<Subscription, Integer> {
+public interface SubscriptionRepository extends JpaRepository<Subscription, Long> {
 	
-    List<Subscription> findByStudentId(Integer studentId);
+    List<Subscription> findByStudentId(Long studentId);
 
-    Optional<Subscription> findByStudentIdAndStatus(Integer studentId, String status);
+    Optional<Subscription> findByStudentIdAndStatus(Long studentId, String status);
 
     List<Subscription> findByEndDateBefore(LocalDate date);
 
     long countByPlan(String plan);
 }
+

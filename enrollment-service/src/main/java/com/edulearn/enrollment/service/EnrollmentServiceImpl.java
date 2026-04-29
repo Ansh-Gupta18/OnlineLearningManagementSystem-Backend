@@ -1,13 +1,18 @@
 package com.edulearn.enrollment.service;
 
+import com.edulearn.enrollment.client.CourseClient;
 import com.edulearn.enrollment.entity.Enrollment;
 import com.edulearn.enrollment.repository.EnrollmentRepository;
+import com.edulearn.notification.dto.NotificationDto;
+import com.edulearn.notification.config.RabbitMQConfig;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class EnrollmentServiceImpl implements EnrollmentService {
@@ -15,11 +20,20 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     @Autowired
     private EnrollmentRepository enrollmentRepository;
 
+    @Autowired
+    private RabbitTemplate rabbitTemplate;
+
+    @Autowired
+    private CourseClient courseClient;
+
     @Override
     @Transactional
-    public Enrollment enroll(Long studentId, Integer courseId) {
+    public Enrollment enroll(Long studentId, Long courseId) {
         if (enrollmentRepository.existsByStudentIdAndCourseId(studentId, courseId)) {
             throw new RuntimeException("Student already enrolled in this course");
+        }
+        if (!isCoursePublished(courseId)) {
+            throw new RuntimeException("Cannot enroll in an unpublished course");
         }
 
         Enrollment enrollment = Enrollment.builder()
@@ -31,7 +45,43 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                 .certificateIssued(false)
                 .build();
 
-        return enrollmentRepository.save(enrollment);
+        Enrollment saved = enrollmentRepository.save(enrollment);
+
+        // Trigger Notification via RabbitMQ
+        try {
+            NotificationDto notification = new NotificationDto();
+            notification.setUserId(studentId);
+            notification.setType("ENROLLMENT");
+            notification.setTitle("Enrolled Successfully!");
+            notification.setMessage("You have successfully enrolled in the course. Start learning now!");
+            notification.setRelatedEntityId(courseId);
+            notification.setRelatedEntityType("COURSE");
+
+            rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE, RabbitMQConfig.ROUTING_KEY, notification);
+            System.out.println("Notification sent to RabbitMQ for student: " + studentId);
+        } catch (Exception e) {
+            System.err.println("Failed to send RabbitMQ notification: " + e.getMessage());
+        }
+
+        return saved;
+    }
+
+    /**
+     * Check if a course is published via Feign Client (inter-service communication).
+     * Feign resolves "course-service" via Eureka — no hardcoded URLs.
+     */
+    private boolean isCoursePublished(Long courseId) {
+        try {
+            Map<String, Object> response = courseClient.getCourse(courseId);
+            Object data = response.get("data");
+            if (!(data instanceof Map<?, ?> mapData)) return false;
+            Object isPublished = mapData.get("isPublished");
+            if (isPublished == null) isPublished = mapData.get("published");
+            return Boolean.TRUE.equals(isPublished);
+        } catch (Exception ex) {
+            System.err.println("Error verifying course status via Feign: " + ex.getMessage());
+            return false;
+        }
     }
 
     @Override
@@ -50,13 +100,13 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     }
 
     @Override
-    public List<Enrollment> getEnrollmentsByCourse(Integer courseId) {
+    public List<Enrollment> getEnrollmentsByCourse(Long courseId) {
         return enrollmentRepository.findByCourseId(courseId);
     }
 
     @Override
     @Transactional
-    public void updateProgress(Long studentId, Integer courseId, Integer progressPercent) {
+    public void updateProgress(Long studentId, Long courseId, Integer progressPercent) {
         Enrollment enrollment = enrollmentRepository.findByStudentIdAndCourseId(studentId, courseId)
                 .orElseThrow(() -> new RuntimeException("Enrollment not found"));
 
@@ -83,12 +133,12 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     }
 
     @Override
-    public boolean isEnrolled(Long studentId, Integer courseId) {
+    public boolean isEnrolled(Long studentId, Long courseId) {
         return enrollmentRepository.existsByStudentIdAndCourseId(studentId, courseId);
     }
 
     @Override
-    public int getEnrollmentCount(Integer courseId) {
+    public int getEnrollmentCount(Long courseId) {
         return enrollmentRepository.countByCourseId(courseId);
     }
 

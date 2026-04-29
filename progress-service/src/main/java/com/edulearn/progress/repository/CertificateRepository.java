@@ -12,13 +12,17 @@ import java.util.Optional;
  * Handles all database operations for certificates
  */
 @Repository
-public interface CertificateRepository extends JpaRepository<Certificate, Integer> {
+public interface CertificateRepository extends JpaRepository<Certificate, Long> {
 
-    List<Certificate> findByStudentId(Integer studentId);
+    @org.springframework.data.jpa.repository.Query("SELECT c FROM Certificate c WHERE c.studentId = :studentId")
+    List<Certificate> findByStudentId(@org.springframework.data.repository.query.Param("studentId") Long studentId);
 
-    Optional<Certificate> findByStudentIdAndCourseId(Integer studentId, Integer courseId);
+    @org.springframework.data.jpa.repository.Query("SELECT c FROM Certificate c WHERE c.studentId = :studentId AND c.courseId = :courseId")
+    Optional<Certificate> findByStudentIdAndCourseId(@org.springframework.data.repository.query.Param("studentId") Long studentId, @org.springframework.data.repository.query.Param("courseId") Long courseId);
 
     Optional<Certificate> findByVerificationCode(String verificationCode);
 
-    boolean existsByStudentIdAndCourseId(Integer studentId, Integer courseId);
+    @org.springframework.data.jpa.repository.Query("SELECT CASE WHEN COUNT(c) > 0 THEN true ELSE false END FROM Certificate c WHERE c.studentId = :studentId AND c.courseId = :courseId")
+    boolean existsByStudentIdAndCourseId(@org.springframework.data.repository.query.Param("studentId") Long studentId, @org.springframework.data.repository.query.Param("courseId") Long courseId);
 }
+

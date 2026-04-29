@@ -27,8 +27,8 @@ class SubscriptionEntityTest {
     void testSubscriptionBuilder() {
         // Act
         Subscription builtSubscription = Subscription.builder()
-                .subscriptionId(1)
-                .studentId(5)
+                .subscriptionId(1L)
+                .studentId(5L)
                 .plan("MONTHLY")
                 .startDate(LocalDate.now())
                 .endDate(LocalDate.now().plusDays(30))
@@ -38,8 +38,8 @@ class SubscriptionEntityTest {
 
         // Assert
         assertNotNull(builtSubscription);
-        assertEquals(1, builtSubscription.getSubscriptionId());
-        assertEquals(5, builtSubscription.getStudentId());
+        assertEquals(1L, builtSubscription.getSubscriptionId());
+        assertEquals(5L, builtSubscription.getStudentId());
         assertEquals("MONTHLY", builtSubscription.getPlan());
         assertEquals(LocalDate.now(), builtSubscription.getStartDate());
         assertEquals(LocalDate.now().plusDays(30), builtSubscription.getEndDate());
@@ -51,20 +51,20 @@ class SubscriptionEntityTest {
     @DisplayName("Should set and get subscription ID")
     void testSetAndGetSubscriptionId() {
         // Act
-        subscription.setSubscriptionId(1);
+        subscription.setSubscriptionId(1L);
 
         // Assert
-        assertEquals(1, subscription.getSubscriptionId());
+        assertEquals(1L, subscription.getSubscriptionId());
     }
 
     @Test
     @DisplayName("Should set and get student ID")
     void testSetAndGetStudentId() {
         // Act
-        subscription.setStudentId(5);
+        subscription.setStudentId(5L);
 
         // Assert
-        assertEquals(5, subscription.getStudentId());
+        assertEquals(5L, subscription.getStudentId());
     }
 
     @Test
@@ -207,8 +207,8 @@ class SubscriptionEntityTest {
 
         // Act
         Subscription fullSubscription = Subscription.builder()
-                .subscriptionId(1)
-                .studentId(5)
+                .subscriptionId(1L)
+                .studentId(5L)
                 .plan("ANNUAL")
                 .startDate(today)
                 .endDate(today.plusDays(365))
@@ -218,8 +218,8 @@ class SubscriptionEntityTest {
                 .build();
 
         // Assert
-        assertEquals(1, fullSubscription.getSubscriptionId());
-        assertEquals(5, fullSubscription.getStudentId());
+        assertEquals(1L, fullSubscription.getSubscriptionId());
+        assertEquals(5L, fullSubscription.getStudentId());
         assertEquals("ANNUAL", fullSubscription.getPlan());
         assertEquals(today, fullSubscription.getStartDate());
         assertEquals(today.plusDays(365), fullSubscription.getEndDate());
@@ -228,3 +228,4 @@ class SubscriptionEntityTest {
         assertTrue(fullSubscription.getAutoRenew());
     }
 }
+

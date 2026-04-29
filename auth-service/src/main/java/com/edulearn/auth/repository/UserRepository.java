@@ -1,6 +1,7 @@
 package com.edulearn.auth.repository;
 
 import com.edulearn.auth.entity.User;
+import com.edulearn.auth.entity.UserRole;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 import java.util.Optional;
@@ -15,7 +16,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     boolean existsByEmail(String email);
 
-    List<User> findAllByRole(String role);
+    List<User> findAllByRole(UserRole role);
 
     List<User> findByFullNameContaining(String fullName);
 }

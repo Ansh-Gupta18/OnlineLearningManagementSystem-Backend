@@ -1,26 +1,30 @@
 package com.edulearn.lesson.service;
 
-import com.edulearn.lesson.entity.Lesson;
-import com.edulearn.lesson.entity.Resource;
-import com.edulearn.lesson.repository.LessonRepository;
-import com.edulearn.lesson.repository.ResourceRepository;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.DisplayName;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.MockitoAnnotations;
-
-import java.util.Arrays;
-import java.util.List;
-import java.util.Optional;
-
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.*;
 
-@DisplayName("Lesson Service Implementation Tests")
+import java.util.Collections;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import com.edulearn.lesson.entity.Lesson;
+import com.edulearn.lesson.entity.Resource;
+import com.edulearn.lesson.repository.LessonRepository;
+import com.edulearn.lesson.repository.ResourceRepository;
+
+@ExtendWith(MockitoExtension.class)
+@DisplayName("LessonServiceImpl Unit Tests")
 class LessonServiceImplTest {
 
     @Mock
@@ -33,367 +37,379 @@ class LessonServiceImplTest {
     private LessonServiceImpl lessonService;
 
     private Lesson testLesson;
-    private Resource testResource;
 
     @BeforeEach
     void setUp() {
-        MockitoAnnotations.openMocks(this);
-
-        // Setup test data
         testLesson = new Lesson();
         testLesson.setLessonId(1);
-        testLesson.setCourseId(5);
-        testLesson.setTitle("Java Basics");
+        testLesson.setCourseId(101);
+        testLesson.setTitle("Test Lesson");
+        testLesson.setDescription("Test Description");
         testLesson.setContentType("VIDEO");
-        testLesson.setContentUrl("https://example.com/video.mp4");
+        testLesson.setContentUrl("http://example.com/video.mp4");
         testLesson.setDurationMinutes(30);
-        testLesson.setOrderIndex(0);
-        testLesson.setDescription("Learn Java fundamentals");
+        testLesson.setOrderIndex(1);
         testLesson.setIsPreview(false);
-
-        testResource = new Resource();
-        testResource.setResourceId(1);
-        testResource.setLessonId(1);
-        testResource.setName("Java Cheat Sheet");
-        testResource.setFileUrl("https://example.com/cheatsheet.pdf");
-        testResource.setFileType("PDF");
-        testResource.setSizeKb(500L);
     }
 
-    // ==================== addLesson Tests ====================
+    // ─── addLesson ────────────────────────────────────────────────────
 
-    @Test
-    @DisplayName("Should add lesson successfully")
-    void testAddLessonSuccess() {
-        // Arrange
-        when(lessonRepository.save(any(Lesson.class))).thenReturn(testLesson);
+    @Nested
+    @DisplayName("addLesson()")
+    class AddLesson {
 
-        // Act
-        Lesson result = lessonService.addLesson(testLesson);
+        @Test
+        @DisplayName("Should save and return lesson")
+        void testAddLesson() {
+            when(lessonRepository.save(any(Lesson.class))).thenReturn(testLesson);
 
-        // Assert
-        assertNotNull(result);
-        assertEquals(1, result.getLessonId());
-        assertEquals("Java Basics", result.getTitle());
-        assertEquals(5, result.getCourseId());
-        verify(lessonRepository, times(1)).save(testLesson);
+            Lesson result = lessonService.addLesson(testLesson);
+
+            assertNotNull(result);
+            assertEquals("Test Lesson", result.getTitle());
+            assertEquals(101, result.getCourseId());
+            verify(lessonRepository, times(1)).save(testLesson);
+        }
+
+        @Test
+        @DisplayName("Should preserve all fields when saving")
+        void testAddLessonPreservesFields() {
+            when(lessonRepository.save(any(Lesson.class))).thenReturn(testLesson);
+
+            Lesson result = lessonService.addLesson(testLesson);
+
+            assertEquals("VIDEO", result.getContentType());
+            assertEquals("http://example.com/video.mp4", result.getContentUrl());
+            assertEquals(30, result.getDurationMinutes());
+            assertEquals(1, result.getOrderIndex());
+            assertFalse(result.getIsPreview());
+        }
     }
 
-    @Test
-    @DisplayName("Should save lesson with all fields populated")
-    void testAddLessonAllFields() {
-        // Arrange
-        when(lessonRepository.save(any(Lesson.class))).thenReturn(testLesson);
+    // ─── getLessonsByCourse ───────────────────────────────────────────
 
-        // Act
-        Lesson result = lessonService.addLesson(testLesson);
+    @Nested
+    @DisplayName("getLessonsByCourse()")
+    class GetLessonsByCourse {
 
-        // Assert
-        assertEquals("VIDEO", result.getContentType());
-        assertEquals("https://example.com/video.mp4", result.getContentUrl());
-        assertEquals(30, result.getDurationMinutes());
-        assertEquals(0, result.getOrderIndex());
-        assertFalse(result.getIsPreview());
+        @Test
+        @DisplayName("Should return lessons ordered by index")
+        void testGetLessonsByCourse() {
+            Lesson second = new Lesson();
+            second.setLessonId(2);
+            second.setCourseId(101);
+            second.setOrderIndex(2);
+
+            when(lessonRepository.findByCourseIdOrderByOrderIndex(101))
+                    .thenReturn(List.of(testLesson, second));
+
+            List<Lesson> result = lessonService.getLessonsByCourse(101);
+
+            assertEquals(2, result.size());
+            assertEquals(1, result.get(0).getOrderIndex());
+            assertEquals(2, result.get(1).getOrderIndex());
+            verify(lessonRepository).findByCourseIdOrderByOrderIndex(101);
+        }
+
+        @Test
+        @DisplayName("Should return empty list when no lessons")
+        void testGetLessonsByCourseEmpty() {
+            when(lessonRepository.findByCourseIdOrderByOrderIndex(999))
+                    .thenReturn(Collections.emptyList());
+
+            List<Lesson> result = lessonService.getLessonsByCourse(999);
+
+            assertTrue(result.isEmpty());
+        }
     }
 
-    // ==================== getLessonsByCourse Tests ====================
+    // ─── getLessonById ────────────────────────────────────────────────
 
-    @Test
-    @DisplayName("Should get lessons by course ID ordered by orderIndex")
-    void testGetLessonsByCourse() {
-        // Arrange
-        Lesson lesson1 = new Lesson(1, 5, "Lesson 1", "VIDEO", "url1", 20, 0, "Desc1", false);
-        Lesson lesson2 = new Lesson(2, 5, "Lesson 2", "ARTICLE", "url2", 15, 1, "Desc2", false);
-        Lesson lesson3 = new Lesson(3, 5, "Lesson 3", "PDF", "url3", 25, 2, "Desc3", true);
+    @Nested
+    @DisplayName("getLessonById()")
+    class GetLessonById {
 
-        List<Lesson> lessons = Arrays.asList(lesson1, lesson2, lesson3);
+        @Test
+        @DisplayName("Should return lesson when found")
+        void testGetLessonById() {
+            when(lessonRepository.findById(1)).thenReturn(Optional.of(testLesson));
 
-        when(lessonRepository.findByCourseIdOrderByOrderIndex(5)).thenReturn(lessons);
+            Lesson result = lessonService.getLessonById(1);
 
-        // Act
-        List<Lesson> result = lessonService.getLessonsByCourse(5);
+            assertNotNull(result);
+            assertEquals(1, result.getLessonId());
+            assertEquals("Test Lesson", result.getTitle());
+        }
 
-        // Assert
-        assertNotNull(result);
-        assertEquals(3, result.size());
-        assertEquals(0, result.get(0).getOrderIndex());
-        assertEquals(1, result.get(1).getOrderIndex());
-        assertEquals(2, result.get(2).getOrderIndex());
-        verify(lessonRepository, times(1)).findByCourseIdOrderByOrderIndex(5);
+        @Test
+        @DisplayName("Should throw exception when not found")
+        void testGetLessonByIdNotFound() {
+            when(lessonRepository.findById(999)).thenReturn(Optional.empty());
+
+            RuntimeException ex = assertThrows(RuntimeException.class,
+                    () -> lessonService.getLessonById(999));
+            assertTrue(ex.getMessage().contains("Lesson not found with ID: 999"));
+        }
     }
 
-    @Test
-    @DisplayName("Should return empty list when no lessons found")
-    void testGetLessonsByCourseEmpty() {
-        // Arrange
-        when(lessonRepository.findByCourseIdOrderByOrderIndex(999)).thenReturn(Arrays.asList());
+    // ─── updateLesson ─────────────────────────────────────────────────
 
-        // Act
-        List<Lesson> result = lessonService.getLessonsByCourse(999);
+    @Nested
+    @DisplayName("updateLesson()")
+    class UpdateLesson {
 
-        // Assert
-        assertNotNull(result);
-        assertTrue(result.isEmpty());
+        @Test
+        @DisplayName("Should update all mutable fields")
+        void testUpdateLesson() {
+            Lesson updateInfo = new Lesson();
+            updateInfo.setTitle("Updated Title");
+            updateInfo.setDescription("Updated Description");
+            updateInfo.setContentType("PDF");
+            updateInfo.setContentUrl("http://example.com/doc.pdf");
+            updateInfo.setDurationMinutes(45);
+            updateInfo.setIsPreview(true);
+
+            when(lessonRepository.findById(1)).thenReturn(Optional.of(testLesson));
+            when(lessonRepository.save(any(Lesson.class))).thenReturn(testLesson);
+
+            Lesson result = lessonService.updateLesson(1, updateInfo);
+
+            assertEquals("Updated Title", result.getTitle());
+            assertEquals("Updated Description", result.getDescription());
+            assertEquals("PDF", result.getContentType());
+            assertEquals("http://example.com/doc.pdf", result.getContentUrl());
+            assertEquals(45, result.getDurationMinutes());
+            assertTrue(result.getIsPreview());
+            verify(lessonRepository).save(any(Lesson.class));
+        }
+
+        @Test
+        @DisplayName("Should throw exception when updating non-existent lesson")
+        void testUpdateLessonNotFound() {
+            when(lessonRepository.findById(999)).thenReturn(Optional.empty());
+            Lesson update = new Lesson();
+
+            RuntimeException ex = assertThrows(RuntimeException.class,
+                    () -> lessonService.updateLesson(999, update));
+            assertTrue(ex.getMessage().contains("999"));
+            verify(lessonRepository, never()).save(any());
+        }
     }
 
-    // ==================== getLessonById Tests ====================
+    // ─── deleteLesson ─────────────────────────────────────────────────
 
-    @Test
-    @DisplayName("Should get lesson by ID successfully")
-    void testGetLessonById() {
-        // Arrange
-        testLesson.setIsPreview(true); // Preview lesson - no enrollment check
-        when(lessonRepository.findById(1)).thenReturn(Optional.of(testLesson));
+    @Nested
+    @DisplayName("deleteLesson()")
+    class DeleteLesson {
 
-        // Act
-        Lesson result = lessonService.getLessonById(1, 1);
+        @Test
+        @DisplayName("Should delete lesson and its resources")
+        void testDeleteLesson() {
+            Resource r1 = new Resource();
+            r1.setResourceId(10);
+            List<Resource> resources = List.of(r1);
 
-        // Assert
-        assertNotNull(result);
-        assertEquals(1, result.getLessonId());
-        assertEquals("Java Basics", result.getTitle());
-        verify(lessonRepository, times(1)).findById(1);
+            when(resourceRepository.findByLessonId(1)).thenReturn(resources);
+
+            lessonService.deleteLesson(1);
+
+            verify(resourceRepository).deleteAll(resources);
+            verify(lessonRepository).deleteById(1);
+        }
+
+        @Test
+        @DisplayName("Should delete lesson with no resources")
+        void testDeleteLessonNoResources() {
+            when(resourceRepository.findByLessonId(1)).thenReturn(Collections.emptyList());
+
+            lessonService.deleteLesson(1);
+
+            verify(resourceRepository).deleteAll(Collections.emptyList());
+            verify(lessonRepository).deleteById(1);
+        }
     }
 
-    @Test
-    @DisplayName("Should throw exception when lesson not found")
-    void testGetLessonByIdNotFound() {
-        // Arrange
-        when(lessonRepository.findById(999)).thenReturn(Optional.empty());
+    // ─── reorderLessons ───────────────────────────────────────────────
 
-        // Act & Assert
-        RuntimeException exception = assertThrows(RuntimeException.class, () -> {
-            lessonService.getLessonById(999, 1);
-        });
+    @Nested
+    @DisplayName("reorderLessons()")
+    class ReorderLessons {
 
-        assertEquals("Lesson not found with ID: 999", exception.getMessage());
-        verify(lessonRepository, times(1)).findById(999);
+        @Test
+        @DisplayName("Should reorder all lessons")
+        void testReorderLessons() {
+            List<Integer> lessonIds = List.of(3, 1, 2);
+
+            Lesson l1 = new Lesson(); l1.setLessonId(3);
+            Lesson l2 = new Lesson(); l2.setLessonId(1);
+            Lesson l3 = new Lesson(); l3.setLessonId(2);
+
+            when(lessonRepository.findById(3)).thenReturn(Optional.of(l1));
+            when(lessonRepository.findById(1)).thenReturn(Optional.of(l2));
+            when(lessonRepository.findById(2)).thenReturn(Optional.of(l3));
+
+            lessonService.reorderLessons(101, lessonIds);
+
+            assertEquals(0, l1.getOrderIndex());
+            assertEquals(1, l2.getOrderIndex());
+            assertEquals(2, l3.getOrderIndex());
+            verify(lessonRepository, times(3)).save(any(Lesson.class));
+        }
+
+        @Test
+        @DisplayName("Should throw exception when lesson ID not found during reorder")
+        void testReorderLessonNotFound() {
+            when(lessonRepository.findById(999)).thenReturn(Optional.empty());
+            List<Integer> ids = List.of(999);
+
+            assertThrows(RuntimeException.class,
+                    () -> lessonService.reorderLessons(101, ids));
+        }
+
+        @Test
+        @DisplayName("Should handle empty list gracefully")
+        void testReorderEmptyList() {
+            lessonService.reorderLessons(101, Collections.emptyList());
+
+            verify(lessonRepository, never()).findById(anyInt());
+            verify(lessonRepository, never()).save(any());
+        }
     }
 
-    @Test
-    @DisplayName("Should return preview lesson without enrollment check")
-    void testGetPreviewLessonBypass() {
-        // Arrange
-        testLesson.setIsPreview(true);
-        when(lessonRepository.findById(1)).thenReturn(Optional.of(testLesson));
+    // ─── addResource ──────────────────────────────────────────────────
 
-        // Act
-        Lesson result = lessonService.getLessonById(1, 1);
+    @Nested
+    @DisplayName("addResource()")
+    class AddResource {
 
-        // Assert
-        assertNotNull(result);
-        assertTrue(result.getIsPreview());
+        @Test
+        @DisplayName("Should add resource and set lessonId")
+        void testAddResource() {
+            Resource resource = new Resource();
+            resource.setName("Handout");
+            resource.setFileUrl("/files/handout.pdf");
+            resource.setFileType("PDF");
+            resource.setSizeKb(512L);
+
+            when(lessonRepository.findById(1)).thenReturn(Optional.of(testLesson));
+            when(resourceRepository.save(any(Resource.class))).thenReturn(resource);
+
+            Resource result = lessonService.addResource(1, resource);
+
+            assertNotNull(result);
+            assertEquals(1, resource.getLessonId());
+            assertEquals("Handout", result.getName());
+            verify(resourceRepository).save(resource);
+        }
+
+        @Test
+        @DisplayName("Should throw exception when lesson not found")
+        void testAddResourceLessonNotFound() {
+            when(lessonRepository.findById(999)).thenReturn(Optional.empty());
+            Resource resource = new Resource();
+
+            assertThrows(RuntimeException.class,
+                    () -> lessonService.addResource(999, resource));
+            verify(resourceRepository, never()).save(any());
+        }
     }
 
-    // ==================== updateLesson Tests ====================
+    // ─── removeResource ───────────────────────────────────────────────
 
-    @Test
-    @DisplayName("Should update lesson successfully")
-    void testUpdateLessonSuccess() {
-        // Arrange
-        Lesson existingLesson = new Lesson(1, 5, "Old Title", "VIDEO", "url", 20, 0, "Old Desc", false);
-        Lesson updatedData = new Lesson(null, null, "New Title", "ARTICLE", "newurl", 25, null, "New Desc", true);
+    @Nested
+    @DisplayName("removeResource()")
+    class RemoveResource {
 
-        when(lessonRepository.findById(1)).thenReturn(Optional.of(existingLesson));
-        when(lessonRepository.save(any(Lesson.class))).thenReturn(existingLesson);
+        @Test
+        @DisplayName("Should delete resource by ID")
+        void testRemoveResource() {
+            lessonService.removeResource(10);
 
-        // Act
-        Lesson result = lessonService.updateLesson(1, updatedData);
-
-        // Assert
-        assertNotNull(result);
-        verify(lessonRepository, times(1)).findById(1);
-        verify(lessonRepository, times(1)).save(existingLesson);
+            verify(resourceRepository).deleteById(10);
+        }
     }
 
-    @Test
-    @DisplayName("Should throw exception when updating non-existent lesson")
-    void testUpdateLessonNotFound() {
-        // Arrange
-        when(lessonRepository.findById(999)).thenReturn(Optional.empty());
+    // ─── getPreviewLessons ────────────────────────────────────────────
 
-        // Act & Assert
-        RuntimeException exception = assertThrows(RuntimeException.class, () -> {
-            lessonService.updateLesson(999, testLesson);
-        });
+    @Nested
+    @DisplayName("getPreviewLessons()")
+    class GetPreviewLessons {
 
-        assertEquals("Lesson not found with ID: 999", exception.getMessage());
+        @Test
+        @DisplayName("Should return only preview lessons")
+        void testGetPreviewLessons() {
+            Lesson preview = new Lesson();
+            preview.setLessonId(2);
+            preview.setCourseId(101);
+            preview.setIsPreview(true);
+
+            Lesson nonPreview = new Lesson();
+            nonPreview.setLessonId(1);
+            nonPreview.setCourseId(101);
+            nonPreview.setIsPreview(false);
+
+            when(lessonRepository.findByCourseIdOrderByOrderIndex(101))
+                    .thenReturn(List.of(nonPreview, preview));
+
+            List<Lesson> result = lessonService.getPreviewLessons(101);
+
+            assertEquals(1, result.size());
+            assertTrue(result.get(0).getIsPreview());
+            assertEquals(2, result.get(0).getLessonId());
+        }
+
+        @Test
+        @DisplayName("Should return empty when no preview lessons")
+        void testGetPreviewLessonsNone() {
+            Lesson nonPreview = new Lesson();
+            nonPreview.setIsPreview(false);
+
+            when(lessonRepository.findByCourseIdOrderByOrderIndex(101))
+                    .thenReturn(List.of(nonPreview));
+
+            List<Lesson> result = lessonService.getPreviewLessons(101);
+
+            assertTrue(result.isEmpty());
+        }
+
+        @Test
+        @DisplayName("Should return all when all are preview")
+        void testGetPreviewLessonsAll() {
+            Lesson p1 = new Lesson(); p1.setIsPreview(true);
+            Lesson p2 = new Lesson(); p2.setIsPreview(true);
+
+            when(lessonRepository.findByCourseIdOrderByOrderIndex(101))
+                    .thenReturn(List.of(p1, p2));
+
+            List<Lesson> result = lessonService.getPreviewLessons(101);
+
+            assertEquals(2, result.size());
+        }
     }
 
-    // ==================== deleteLesson Tests ====================
+    // ─── countLessonsByCourse ─────────────────────────────────────────
 
-    @Test
-    @DisplayName("Should delete lesson and associated resources")
-    void testDeleteLessonSuccess() {
-        // Arrange
-        Resource resource1 = new Resource(1, 1, "Resource 1", "url1", "PDF", 100L);
-        Resource resource2 = new Resource(2, 1, "Resource 2", "url2", "CODE", 200L);
-        List<Resource> resources = Arrays.asList(resource1, resource2);
+    @Nested
+    @DisplayName("countLessonsByCourse()")
+    class CountLessonsByCourse {
 
-        when(resourceRepository.findByLessonId(1)).thenReturn(resources);
-        doNothing().when(resourceRepository).deleteAll(resources);
-        doNothing().when(lessonRepository).deleteById(1);
+        @Test
+        @DisplayName("Should return correct count")
+        void testCountLessonsByCourse() {
+            when(lessonRepository.countByCourseId(101)).thenReturn(5);
 
-        // Act
-        lessonService.deleteLesson(1);
+            int count = lessonService.countLessonsByCourse(101);
 
-        // Assert
-        verify(resourceRepository, times(1)).findByLessonId(1);
-        verify(resourceRepository, times(1)).deleteAll(resources);
-        verify(lessonRepository, times(1)).deleteById(1);
-    }
+            assertEquals(5, count);
+            verify(lessonRepository).countByCourseId(101);
+        }
 
-    @Test
-    @DisplayName("Should delete lesson without resources")
-    void testDeleteLessonNoResources() {
-        // Arrange
-        when(resourceRepository.findByLessonId(1)).thenReturn(Arrays.asList());
-        doNothing().when(lessonRepository).deleteById(1);
+        @Test
+        @DisplayName("Should return zero for nonexistent course")
+        void testCountZero() {
+            when(lessonRepository.countByCourseId(999)).thenReturn(0);
 
-        // Act
-        lessonService.deleteLesson(1);
-
-        // Assert
-        verify(lessonRepository, times(1)).deleteById(1);
-    }
-
-    // ==================== reorderLessons Tests ====================
-
-    @Test
-    @DisplayName("Should reorder lessons successfully")
-    void testReorderLessonsSuccess() {
-        // Arrange
-        Lesson lesson1 = new Lesson(1, 5, "Lesson 1", "VIDEO", "url1", 20, 0, "Desc1", false);
-        Lesson lesson2 = new Lesson(2, 5, "Lesson 2", "VIDEO", "url2", 20, 1, "Desc2", false);
-        Lesson lesson3 = new Lesson(3, 5, "Lesson 3", "VIDEO", "url3", 20, 2, "Desc3", false);
-
-        List<Integer> newOrder = Arrays.asList(3, 1, 2);
-
-        when(lessonRepository.findById(3)).thenReturn(Optional.of(lesson3));
-        when(lessonRepository.findById(1)).thenReturn(Optional.of(lesson1));
-        when(lessonRepository.findById(2)).thenReturn(Optional.of(lesson2));
-
-        when(lessonRepository.save(any(Lesson.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        // Act
-        lessonService.reorderLessons(5, newOrder);
-
-        // Assert
-        verify(lessonRepository, times(3)).findById(anyInt());
-        verify(lessonRepository, times(3)).save(any(Lesson.class));
-
-        assertEquals(0, lesson3.getOrderIndex());
-        assertEquals(1, lesson1.getOrderIndex());
-        assertEquals(2, lesson2.getOrderIndex());
-    }
-
-    @Test
-    @DisplayName("Should throw exception when reordering with non-existent lesson")
-    void testReorderLessonsNotFound() {
-        // Arrange
-        List<Integer> newOrder = Arrays.asList(1, 999, 3);
-        when(lessonRepository.findById(1)).thenReturn(Optional.of(testLesson));
-        when(lessonRepository.findById(999)).thenReturn(Optional.empty());
-
-        // Act & Assert
-        RuntimeException exception = assertThrows(RuntimeException.class, () -> {
-            lessonService.reorderLessons(5, newOrder);
-        });
-
-        assertEquals("Lesson not found with ID: 999", exception.getMessage());
-    }
-
-    // ==================== addResource Tests ====================
-
-    @Test
-    @DisplayName("Should add resource to lesson successfully")
-    void testAddResourceSuccess() {
-        // Arrange
-        when(lessonRepository.findById(1)).thenReturn(Optional.of(testLesson));
-        when(resourceRepository.save(any(Resource.class))).thenReturn(testResource);
-
-        // Act
-        Resource result = lessonService.addResource(1, testResource);
-
-        // Assert
-        assertNotNull(result);
-        assertEquals(1, result.getResourceId());
-        assertEquals(1, result.getLessonId());
-        assertEquals("Java Cheat Sheet", result.getName());
-        verify(lessonRepository, times(1)).findById(1);
-        verify(resourceRepository, times(1)).save(testResource);
-    }
-
-    @Test
-    @DisplayName("Should throw exception when adding resource to non-existent lesson")
-    void testAddResourceLessonNotFound() {
-        // Arrange
-        when(lessonRepository.findById(999)).thenReturn(Optional.empty());
-
-        // Act & Assert
-        RuntimeException exception = assertThrows(RuntimeException.class, () -> {
-            lessonService.addResource(999, testResource);
-        });
-
-        assertEquals("Lesson not found with ID: 999", exception.getMessage());
-    }
-
-    // ==================== removeResource Tests ====================
-
-    @Test
-    @DisplayName("Should remove resource successfully")
-    void testRemoveResourceSuccess() {
-        // Arrange
-        doNothing().when(resourceRepository).deleteById(1);
-
-        // Act
-        lessonService.removeResource(1);
-
-        // Assert
-        verify(resourceRepository, times(1)).deleteById(1);
-    }
-
-    // ==================== getPreviewLessons Tests ====================
-
-    @Test
-    @DisplayName("Should get preview lessons only")
-    void testGetPreviewLessonsSuccess() {
-        // Arrange
-        Lesson lesson1 = new Lesson(1, 5, "Preview 1", "VIDEO", "url1", 20, 0, "Desc1", true);
-        Lesson lesson2 = new Lesson(2, 5, "Paid 1", "VIDEO", "url2", 20, 1, "Desc2", false);
-        Lesson lesson3 = new Lesson(3, 5, "Preview 2", "VIDEO", "url3", 20, 2, "Desc3", true);
-
-        List<Lesson> allLessons = Arrays.asList(lesson1, lesson2, lesson3);
-
-        when(lessonRepository.findByCourseIdOrderByOrderIndex(5)).thenReturn(allLessons);
-
-        // Act
-        List<Lesson> result = lessonService.getPreviewLessons(5);
-
-        // Assert
-        assertNotNull(result);
-        assertEquals(2, result.size());
-        assertTrue(result.stream().allMatch(Lesson::getIsPreview));
-        assertEquals("Preview 1", result.get(0).getTitle());
-        assertEquals("Preview 2", result.get(1).getTitle());
-    }
-
-    @Test
-    @DisplayName("Should return empty list when no preview lessons found")
-    void testGetPreviewLessonsEmpty() {
-        // Arrange
-        Lesson lesson1 = new Lesson(1, 5, "Paid 1", "VIDEO", "url1", 20, 0, "Desc1", false);
-        Lesson lesson2 = new Lesson(2, 5, "Paid 2", "VIDEO", "url2", 20, 1, "Desc2", false);
-
-        List<Lesson> allLessons = Arrays.asList(lesson1, lesson2);
-
-        when(lessonRepository.findByCourseIdOrderByOrderIndex(5)).thenReturn(allLessons);
-
-        // Act
-        List<Lesson> result = lessonService.getPreviewLessons(5);
-
-        // Assert
-        assertNotNull(result);
-        assertTrue(result.isEmpty());
+            assertEquals(0, lessonService.countLessonsByCourse(999));
+        }
     }
 }

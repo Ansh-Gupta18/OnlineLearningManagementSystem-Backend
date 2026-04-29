@@ -7,6 +7,8 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import com.fasterxml.jackson.annotation.JsonFormat;
+
 
 /**
  * Progress entity to track student lesson completion
@@ -25,13 +27,13 @@ public class Progress {
     private Integer progressId;
 
     @Column(nullable = false)
-    private Integer studentId;
+    private Long studentId;
 
     @Column(nullable = false)
-    private Integer courseId;
+    private Long courseId;
 
     @Column(nullable = false)
-    private Integer lessonId;
+    private Long lessonId;
 
     @Column(name = "watched_seconds", nullable = false)
     private Integer watchedSeconds;
@@ -40,9 +42,11 @@ public class Progress {
     private Boolean isCompleted;
 
     @Column(name = "last_accessed_at")
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime lastAccessedAt;
 
     @Column(name = "completed_at")
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime completedAt;
 
     @PrePersist
@@ -55,3 +59,4 @@ public class Progress {
         }
     }
 }
+

@@ -29,6 +29,9 @@ public interface CourseService {
 
     // Publish a course (flip isPublished to true)
     void publishCourse(Integer id);
+    void approveCourse(Integer id);
+    void rejectCourse(Integer id, String reason);
+    List<Course> getPendingCourses();
 
     // Delete a course
     void deleteCourse(Integer id);

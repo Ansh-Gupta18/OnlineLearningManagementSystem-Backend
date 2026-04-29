@@ -1,13 +1,12 @@
 package com.edulearn.auth.service;
 
-
 import com.edulearn.auth.entity.User;
 import java.util.Optional;
 
 public interface AuthService {
 
     User register(String email, String fullName, String password, String role);
-  
+
     String login(String email, String password);
 
     void logout(String token);

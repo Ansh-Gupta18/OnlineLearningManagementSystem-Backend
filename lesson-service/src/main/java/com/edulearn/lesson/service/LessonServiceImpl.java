@@ -5,8 +5,6 @@ import com.edulearn.lesson.entity.Resource;
 import com.edulearn.lesson.repository.LessonRepository;
 import com.edulearn.lesson.repository.ResourceRepository;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,14 +19,23 @@ public class LessonServiceImpl implements LessonService {
     @Autowired
     private ResourceRepository resourceRepository;
 
-    // For enrollment checking and user fetching (will be injected later)
-    // @Autowired
-    // private EnrollmentService enrollmentService;
-    // @Autowired
-    // private UserRepository userRepository;
-
     @Override
     public Lesson addLesson(Lesson lesson) {
+        if (lesson.getContentType() == null) {
+            lesson.setContentType("VIDEO"); // Default type
+        }
+        if (lesson.getContentUrl() == null) {
+            lesson.setContentUrl("https://vimeo.com/76979871"); // Sample content
+        }
+        if (lesson.getDurationMinutes() == null) {
+            lesson.setDurationMinutes(5);
+        }
+        if (lesson.getOrderIndex() == null) {
+            lesson.setOrderIndex(lessonRepository.countByCourseId(lesson.getCourseId()));
+        }
+        if (lesson.getIsPreview() == null) {
+            lesson.setIsPreview(false);
+        }
         return lessonRepository.save(lesson);
     }
 
@@ -38,22 +45,9 @@ public class LessonServiceImpl implements LessonService {
     }
 
     @Override
-    public Lesson getLessonById(Integer lessonId, Integer studentId) {
-        Lesson lesson = lessonRepository.findById(lessonId)
+    public Lesson getLessonById(Integer lessonId) {
+        return lessonRepository.findById(lessonId)
                 .orElseThrow(() -> new RuntimeException("Lesson not found with ID: " + lessonId));
-
-        // ACCESS GATE: Check if lesson is preview or student is enrolled
-        if (!lesson.getIsPreview()) {
-            // Lesson is paid - check enrollment (will be implemented in Part 3)
-            // String email = SecurityContextHolder.getContext().getAuthentication().getName();
-            // User user = userRepository.findByEmail(email)
-            //         .orElseThrow(() -> new RuntimeException("User not found"));
-            // if (!enrollmentService.isEnrolled(user.getUserId(), lesson.getCourseId())) {
-            //     throw new AccessDeniedException("Please enroll to access this lesson");
-            // }
-        }
-
-        return lesson;
     }
 
     @Override
@@ -67,17 +61,12 @@ public class LessonServiceImpl implements LessonService {
         existingLesson.setContentUrl(lesson.getContentUrl());
         existingLesson.setDurationMinutes(lesson.getDurationMinutes());
         existingLesson.setIsPreview(lesson.getIsPreview());
-
         return lessonRepository.save(existingLesson);
     }
 
     @Override
     public void deleteLesson(Integer lessonId) {
-        // Delete all resources first
-        List<Resource> resources = resourceRepository.findByLessonId(lessonId);
-        resourceRepository.deleteAll(resources);
-
-        // Then delete the lesson
+        resourceRepository.deleteAll(resourceRepository.findByLessonId(lessonId));
         lessonRepository.deleteById(lessonId);
     }
 
@@ -85,20 +74,18 @@ public class LessonServiceImpl implements LessonService {
     @Transactional
     public void reorderLessons(Integer courseId, List<Integer> lessonIds) {
         for (int i = 0; i < lessonIds.size(); i++) {
-            final int index = i; // Create final copy for lambda
+            final int index = i;
             Lesson lesson = lessonRepository.findById(lessonIds.get(index))
                     .orElseThrow(() -> new RuntimeException("Lesson not found with ID: " + lessonIds.get(index)));
-            lesson.setOrderIndex(index);
+            lesson.setOrderIndex(i);
             lessonRepository.save(lesson);
         }
     }
 
     @Override
     public Resource addResource(Integer lessonId, Resource resource) {
-        // Verify lesson exists
         lessonRepository.findById(lessonId)
                 .orElseThrow(() -> new RuntimeException("Lesson not found with ID: " + lessonId));
-
         resource.setLessonId(lessonId);
         return resourceRepository.save(resource);
     }
@@ -110,9 +97,14 @@ public class LessonServiceImpl implements LessonService {
 
     @Override
     public List<Lesson> getPreviewLessons(Integer courseId) {
-        List<Lesson> allLessons = lessonRepository.findByCourseIdOrderByOrderIndex(courseId);
-        return allLessons.stream()
-                .filter(lesson -> lesson.getIsPreview())
+        return lessonRepository.findByCourseIdOrderByOrderIndex(courseId).stream()
+                .filter(Lesson::getIsPreview)
                 .toList();
     }
+
+    @Override
+    public int countLessonsByCourse(Integer courseId) {
+        return lessonRepository.countByCourseId(courseId);
+    }
+
 }

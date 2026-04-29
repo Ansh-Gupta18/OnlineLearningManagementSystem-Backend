@@ -24,7 +24,7 @@ public class Enrollment {
     private Long studentId;
 
     @Column(nullable = false)
-    private Integer courseId;
+    private Long courseId;
 
     @Column(nullable = false)
     private LocalDateTime enrolledAt;
@@ -41,3 +41,4 @@ public class Enrollment {
     @Column(nullable = false)
     private Boolean certificateIssued = false;
 }
+

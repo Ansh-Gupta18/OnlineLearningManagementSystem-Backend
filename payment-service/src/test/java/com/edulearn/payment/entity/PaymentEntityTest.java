@@ -27,9 +27,9 @@ class PaymentEntityTest {
     void testPaymentBuilder() {
         // Act
         Payment builtPayment = Payment.builder()
-                .paymentId(1)
-                .studentId(10)
-                .courseId(5)
+                .paymentId(1L)
+                .studentId(10L)
+                .courseId(5L)
                 .amount(1499.0)
                 .status("SUCCESS")
                 .mode("ONLINE")
@@ -39,9 +39,9 @@ class PaymentEntityTest {
 
         // Assert
         assertNotNull(builtPayment);
-        assertEquals(1, builtPayment.getPaymentId());
-        assertEquals(10, builtPayment.getStudentId());
-        assertEquals(5, builtPayment.getCourseId());
+        assertEquals(1L, builtPayment.getPaymentId());
+        assertEquals(10L, builtPayment.getStudentId());
+        assertEquals(5L, builtPayment.getCourseId());
         assertEquals(1499.0, builtPayment.getAmount());
         assertEquals("SUCCESS", builtPayment.getStatus());
         assertEquals("ONLINE", builtPayment.getMode());
@@ -53,30 +53,30 @@ class PaymentEntityTest {
     @DisplayName("Should set and get payment ID")
     void testSetAndGetPaymentId() {
         // Act
-        payment.setPaymentId(1);
+        payment.setPaymentId(1L);
 
         // Assert
-        assertEquals(1, payment.getPaymentId());
+        assertEquals(1L, payment.getPaymentId());
     }
 
     @Test
     @DisplayName("Should set and get student ID")
     void testSetAndGetStudentId() {
         // Act
-        payment.setStudentId(5);
+        payment.setStudentId(5L);
 
         // Assert
-        assertEquals(5, payment.getStudentId());
+        assertEquals(5L, payment.getStudentId());
     }
 
     @Test
     @DisplayName("Should set and get course ID")
     void testSetAndGetCourseId() {
         // Act
-        payment.setCourseId(10);
+        payment.setCourseId(10L);
 
         // Assert
-        assertEquals(10, payment.getCourseId());
+        assertEquals(10L, payment.getCourseId());
     }
 
     @Test
@@ -191,3 +191,4 @@ class PaymentEntityTest {
         assertNull(newPayment.getCurrency()); // Until @PrePersist is called by JPA
     }
 }
+

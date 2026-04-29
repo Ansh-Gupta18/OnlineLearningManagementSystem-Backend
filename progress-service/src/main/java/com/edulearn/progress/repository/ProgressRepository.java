@@ -12,13 +12,15 @@ import java.util.Optional;
  * Handles all database operations for progress tracking
  */
 @Repository
-public interface ProgressRepository extends JpaRepository<Progress, Integer> {
+public interface ProgressRepository extends JpaRepository<Progress, Long> {
 
-    List<Progress> findByStudentIdAndCourseId(Integer studentId, Integer courseId);
+    List<Progress> findByStudentIdAndCourseId(Long studentId, Long courseId);
 
-    Optional<Progress> findByStudentIdAndLessonId(Integer studentId, Integer lessonId);
+    Optional<Progress> findByStudentIdAndLessonId(Long studentId, Long lessonId);
 
-    int countByStudentIdAndCourseIdAndIsCompleted(Integer studentId, Integer courseId, boolean isCompleted);
+    int countByStudentIdAndCourseIdAndIsCompleted(Long studentId, Long courseId, Boolean isCompleted);
 
-    List<Progress> findByStudentId(Integer studentId);
+    List<Progress> findByStudentId(Long studentId);
 }
+
+

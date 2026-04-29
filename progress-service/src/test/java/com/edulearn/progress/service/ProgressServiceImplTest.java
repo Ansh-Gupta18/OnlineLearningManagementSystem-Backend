@@ -17,6 +17,10 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.web.client.RestTemplate;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Objects;
 
 import com.edulearn.progress.entity.Progress;
 import com.edulearn.progress.entity.Certificate;
@@ -36,6 +40,9 @@ class ProgressServiceImplTest {
     @Mock
     private CertificateRepository certificateRepository;
 
+    @Mock
+    private RestTemplate restTemplate;
+
     @InjectMocks
     private ProgressServiceImpl progressService;
 
@@ -52,18 +59,18 @@ class ProgressServiceImplTest {
         // Test data setup
         testProgress = Progress.builder()
                 .progressId(1)
-                .studentId(1)
-                .courseId(1)
-                .lessonId(1)
+                .studentId(1L)
+                .courseId(1L)
+                .lessonId(1L)
                 .watchedSeconds(300)
                 .isCompleted(false)
                 .lastAccessedAt(LocalDateTime.now())
                 .build();
 
         testCertificate = Certificate.builder()
-                .certificateId(1)
-                .studentId(1)
-                .courseId(1)
+                .certificateId(1L)
+                .studentId(1L)
+                .courseId(1L)
                 .issuedAt(LocalDate.now())
                 .certificateUrl("src/main/resources/certificates/cert_1_1.pdf")
                 .verificationCode("EL-2026-EL-ABC123")
@@ -80,9 +87,9 @@ class ProgressServiceImplTest {
     @DisplayName("Should create new progress when tracking for first time")
     void testTrackProgressNewProgress() {
         // Arrange
-        Integer studentId = 1;
-        Integer courseId = 1;
-        Integer lessonId = 1;
+        Long studentId = 1L;
+        Long courseId = 1L;
+        Long lessonId = 1L;
         Integer watchedSeconds = 300;
 
         when(progressRepository.findByStudentIdAndLessonId(studentId, lessonId))
@@ -102,12 +109,14 @@ class ProgressServiceImplTest {
     @DisplayName("Should update progress when watched seconds increase")
     void testTrackProgressUpdateWatchedSeconds() {
         // Arrange
-        Integer studentId = 1;
-        Integer courseId = 1;
-        Integer lessonId = 1;
+        Long studentId = 1L;
+        Long courseId = 1L;
+        Long lessonId = 1L;
         Integer newWatchedSeconds = 600;
 
-        Progress existingProgress = testProgress.builder()
+        Progress existingProgress = Progress.builder()
+                .studentId(1L)
+                .lessonId(1L)
                 .watchedSeconds(300)
                 .build();
 
@@ -128,12 +137,14 @@ class ProgressServiceImplTest {
     @DisplayName("Should not update progress when watched seconds decrease")
     void testTrackProgressNoUpdateOnDecrease() {
         // Arrange
-        Integer studentId = 1;
-        Integer courseId = 1;
-        Integer lessonId = 1;
+        Long studentId = 1L;
+        Long courseId = 1L;
+        Long lessonId = 1L;
         Integer lessWatchedSeconds = 100;
 
-        Progress existingProgress = testProgress.builder()
+        Progress existingProgress = Progress.builder()
+                .studentId(1L)
+                .lessonId(1L)
                 .watchedSeconds(300)
                 .build();
 
@@ -158,11 +169,13 @@ class ProgressServiceImplTest {
     @DisplayName("Should mark existing lesson as complete")
     void testMarkLessonCompleteExisting() {
         // Arrange
-        Integer studentId = 1;
-        Integer courseId = 1;
-        Integer lessonId = 1;
+        Long studentId = 1L;
+        Long courseId = 1L;
+        Long lessonId = 1L;
 
-        Progress existingProgress = testProgress.builder()
+        Progress existingProgress = Progress.builder()
+                .studentId(1L)
+                .lessonId(1L)
                 .isCompleted(false)
                 .build();
 
@@ -183,9 +196,9 @@ class ProgressServiceImplTest {
     @DisplayName("Should create and mark new lesson as complete")
     void testMarkLessonCompleteNew() {
         // Arrange
-        Integer studentId = 1;
-        Integer courseId = 1;
-        Integer lessonId = 1;
+        Long studentId = 1L;
+        Long courseId = 1L;
+        Long lessonId = 1L;
 
         when(progressRepository.findByStudentIdAndLessonId(studentId, lessonId))
                 .thenReturn(Optional.empty());
@@ -208,11 +221,12 @@ class ProgressServiceImplTest {
     @DisplayName("Should calculate 0% progress when no lessons completed")
     void testGetCourseProgressZeroPercent() {
         // Arrange
-        Integer studentId = 1;
-        Integer courseId = 1;
+        Long studentId = 1L;
+        Long courseId = 1L;
 
         when(progressRepository.countByStudentIdAndCourseIdAndIsCompleted(studentId, courseId, true))
                 .thenReturn(0);
+        when(restTemplate.getForObject(anyString(), eq(Integer.class))).thenReturn(3);
 
         // Act
         Integer progress = progressService.getCourseProgress(studentId, courseId);
@@ -226,11 +240,12 @@ class ProgressServiceImplTest {
     @DisplayName("Should calculate 33% progress when 1 of 3 lessons completed")
     void testGetCourseProgressThirtyThreePercent() {
         // Arrange
-        Integer studentId = 1;
-        Integer courseId = 1;
+        Long studentId = 1L;
+        Long courseId = 1L;
 
         when(progressRepository.countByStudentIdAndCourseIdAndIsCompleted(studentId, courseId, true))
                 .thenReturn(1);
+        when(restTemplate.getForObject(anyString(), eq(Integer.class))).thenReturn(3);
 
         // Act
         Integer progress = progressService.getCourseProgress(studentId, courseId);
@@ -244,11 +259,12 @@ class ProgressServiceImplTest {
     @DisplayName("Should calculate 66% progress when 2 of 3 lessons completed")
     void testGetCourseProgressSixtySixPercent() {
         // Arrange
-        Integer studentId = 1;
-        Integer courseId = 1;
+        Long studentId = 1L;
+        Long courseId = 1L;
 
         when(progressRepository.countByStudentIdAndCourseIdAndIsCompleted(studentId, courseId, true))
                 .thenReturn(2);
+        when(restTemplate.getForObject(anyString(), eq(Integer.class))).thenReturn(3);
 
         // Act
         Integer progress = progressService.getCourseProgress(studentId, courseId);
@@ -262,11 +278,12 @@ class ProgressServiceImplTest {
     @DisplayName("Should calculate 100% progress when all 3 lessons completed")
     void testGetCourseProgressHundredPercent() {
         // Arrange
-        Integer studentId = 1;
-        Integer courseId = 1;
+        Long studentId = 1L;
+        Long courseId = 1L;
 
         when(progressRepository.countByStudentIdAndCourseIdAndIsCompleted(studentId, courseId, true))
                 .thenReturn(3);
+        when(restTemplate.getForObject(anyString(), eq(Integer.class))).thenReturn(3);
 
         // Act
         Integer progress = progressService.getCourseProgress(studentId, courseId);
@@ -284,8 +301,8 @@ class ProgressServiceImplTest {
     @DisplayName("Should return lesson progress when exists")
     void testGetLessonProgressExists() {
         // Arrange
-        Integer studentId = 1;
-        Integer lessonId = 1;
+        Long studentId = 1L;
+        Long lessonId = 1L;
 
         when(progressRepository.findByStudentIdAndLessonId(studentId, lessonId))
                 .thenReturn(Optional.of(testProgress));
@@ -303,8 +320,8 @@ class ProgressServiceImplTest {
     @DisplayName("Should return empty when lesson progress doesn't exist")
     void testGetLessonProgressNotExists() {
         // Arrange
-        Integer studentId = 1;
-        Integer lessonId = 1;
+        Long studentId = 1L;
+        Long lessonId = 1L;
 
         when(progressRepository.findByStudentIdAndLessonId(studentId, lessonId))
                 .thenReturn(Optional.empty());
@@ -325,8 +342,12 @@ class ProgressServiceImplTest {
     @DisplayName("Should issue new certificate when none exists")
     void testIssueCertificateNewCertificate() {
         // Arrange
-        Integer studentId = 1;
-        Integer courseId = 1;
+        Long studentId = 1L;
+        Long courseId = 1L;
+
+        when(progressRepository.countByStudentIdAndCourseIdAndIsCompleted(studentId, courseId, true))
+                .thenReturn(3);
+        when(restTemplate.getForObject(contains("/lessons/count/"), eq(Integer.class))).thenReturn(3);
 
         when(certificateRepository.existsByStudentIdAndCourseId(studentId, courseId))
                 .thenReturn(false);
@@ -348,8 +369,12 @@ class ProgressServiceImplTest {
     @DisplayName("Should return existing certificate when already issued")
     void testIssueCertificateAlreadyExists() {
         // Arrange
-        Integer studentId = 1;
-        Integer courseId = 1;
+        Long studentId = 1L;
+        Long courseId = 1L;
+
+        when(progressRepository.countByStudentIdAndCourseIdAndIsCompleted(studentId, courseId, true))
+                .thenReturn(3);
+        when(restTemplate.getForObject(contains("/lessons/count/"), eq(Integer.class))).thenReturn(3);
 
         when(certificateRepository.existsByStudentIdAndCourseId(studentId, courseId))
                 .thenReturn(true);
@@ -370,15 +395,19 @@ class ProgressServiceImplTest {
     @DisplayName("Should generate verification code with correct format")
     void testGenerateVerificationCodeFormat() {
         // Arrange
-        Integer studentId = 1;
-        Integer courseId = 1;
+        Long studentId = 1L;
+        Long courseId = 1L;
+
+        when(progressRepository.countByStudentIdAndCourseIdAndIsCompleted(studentId, courseId, true))
+                .thenReturn(3);
+        when(restTemplate.getForObject(contains("/lessons/count/"), eq(Integer.class))).thenReturn(3);
 
         when(certificateRepository.existsByStudentIdAndCourseId(studentId, courseId))
                 .thenReturn(false);
         when(certificateRepository.save(any(Certificate.class)))
                 .thenAnswer(invocation -> {
                     Certificate cert = invocation.getArgument(0);
-                    cert.setCertificateId(1);
+                    cert.setCertificateId(1L);
                     return cert;
                 });
 
@@ -399,8 +428,8 @@ class ProgressServiceImplTest {
     @DisplayName("Should get certificate when exists")
     void testGetCertificateExists() {
         // Arrange
-        Integer studentId = 1;
-        Integer courseId = 1;
+        Long studentId = 1L;
+        Long courseId = 1L;
 
         when(certificateRepository.findByStudentIdAndCourseId(studentId, courseId))
                 .thenReturn(Optional.of(testCertificate));
@@ -418,8 +447,8 @@ class ProgressServiceImplTest {
     @DisplayName("Should return empty when certificate doesn't exist")
     void testGetCertificateNotExists() {
         // Arrange
-        Integer studentId = 1;
-        Integer courseId = 1;
+        Long studentId = 1L;
+        Long courseId = 1L;
 
         when(certificateRepository.findByStudentIdAndCourseId(studentId, courseId))
                 .thenReturn(Optional.empty());
@@ -479,10 +508,17 @@ class ProgressServiceImplTest {
     @DisplayName("Should return all progress records for a student")
     void testGetAllProgressByStudent() {
         // Arrange
-        Integer studentId = 1;
+        Long studentId = 1L;
         List<Progress> progressList = new ArrayList<>();
         progressList.add(testProgress);
-        progressList.add(testProgress.builder().progressId(2).lessonId(2).build());
+        progressList.add(Progress.builder()
+                .progressId(2)
+                .studentId(1L)
+                .courseId(1L)
+                .lessonId(2L)
+                .watchedSeconds(500)
+                .isCompleted(false)
+                .build());
 
         when(progressRepository.findByStudentId(studentId))
                 .thenReturn(progressList);
@@ -500,7 +536,7 @@ class ProgressServiceImplTest {
     @DisplayName("Should return empty list when student has no progress")
     void testGetAllProgressByStudentEmpty() {
         // Arrange
-        Integer studentId = 1;
+        Long studentId = 1L;
 
         when(progressRepository.findByStudentId(studentId))
                 .thenReturn(new ArrayList<>());
@@ -522,10 +558,16 @@ class ProgressServiceImplTest {
     @DisplayName("Should return all certificates for a student")
     void testGetAllCertificatesByStudent() {
         // Arrange
-        Integer studentId = 1;
+        Long studentId = 1L;
         List<Certificate> certificateList = new ArrayList<>();
         certificateList.add(testCertificate);
-        certificateList.add(testCertificate.builder().certificateId(2).courseId(2).build());
+        certificateList.add(Certificate.builder()
+                .certificateId(2L)
+                .studentId(1L)
+                .courseId(2L)
+                .issuedAt(LocalDate.now())
+                .verificationCode("EL-2026-EL-DEF456")
+                .build());
 
         when(certificateRepository.findByStudentId(studentId))
                 .thenReturn(certificateList);
@@ -543,7 +585,7 @@ class ProgressServiceImplTest {
     @DisplayName("Should return empty list when student has no certificates")
     void testGetAllCertificatesByStudentEmpty() {
         // Arrange
-        Integer studentId = 1;
+        Long studentId = 1L;
 
         when(certificateRepository.findByStudentId(studentId))
                 .thenReturn(new ArrayList<>());
@@ -557,3 +599,4 @@ class ProgressServiceImplTest {
         verify(certificateRepository, times(1)).findByStudentId(studentId);
     }
 }
+
